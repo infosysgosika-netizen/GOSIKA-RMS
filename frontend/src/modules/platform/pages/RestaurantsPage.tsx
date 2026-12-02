@@ -1,0 +1,354 @@
+import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Ban, CheckCircle2, Eye, MoreHorizontal, Play, Plus, Store } from 'lucide-react'
+import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { DataTable, type Column, type SortState } from '@/components/ui/data-table'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Select } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { Pagination } from '@/components/ui/pagination'
+import { SearchInput } from '@/components/ui/search-input'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { normalizeApiError } from '@/lib/api/client'
+import { formatDate, titleCase } from '@/lib/utils'
+import { platformApi } from '../api'
+import type { PlatformRestaurant } from '../types'
+import { FilterTabs } from '../components/primitives'
+import { useDebouncedValue } from '../components/hooks'
+import { RegisterRestaurantDialog } from '../components/RegisterRestaurantDialog'
+import { SuspendRestaurantDialog } from '../components/SuspendRestaurantDialog'
+
+const STATUS_TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'trial', label: 'Trial' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'suspended', label: 'Suspended' },
+]
+
+export default function RestaurantsPage() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const status = searchParams.get('status') ?? 'all'
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search)
+  const [planId, setPlanId] = useState('')
+  const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>({ key: 'created_at', dir: 'desc' })
+  const [createOpen, setCreateOpen] = useState(false)
+  const [suspendTarget, setSuspendTarget] = useState<PlatformRestaurant | null>(null)
+
+  const setStatus = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'all') next.delete('status')
+    else next.set('status', value)
+    setSearchParams(next, { replace: true })
+    setPage(1)
+  }
+
+  const plans = useQuery({
+    queryKey: ['platform', 'plans'],
+    queryFn: platformApi.listPlans,
+  })
+
+  const params = {
+    page,
+    per_page: 15,
+    search: debouncedSearch || undefined,
+    status: status === 'all' ? undefined : status,
+    plan_id: planId || undefined,
+    sort_by: sort.key,
+    sort_dir: sort.dir,
+  }
+
+  const restaurants = useQuery({
+    queryKey: ['platform', 'restaurants', params],
+    queryFn: () => platformApi.listRestaurants(params),
+    placeholderData: keepPreviousData,
+  })
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['platform', 'restaurants'] })
+    queryClient.invalidateQueries({ queryKey: ['platform', 'dashboard'] })
+  }
+
+  const approve = useMutation({
+    mutationFn: (id: number) => platformApi.approveRestaurant(id),
+    onSuccess: (restaurant) => {
+      toast.success(`${restaurant.name} approved`)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const activate = useMutation({
+    mutationFn: (id: number) => platformApi.updateRestaurant(id, { status: 'active' }),
+    onSuccess: (restaurant) => {
+      toast.success(`${restaurant.name} activated`)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const suspend = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      platformApi.suspendRestaurant(id, reason),
+    onSuccess: (restaurant) => {
+      toast.success(`${restaurant.name} suspended`)
+      setSuspendTarget(null)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const onSortChange = (key: string) =>
+    setSort((previous) =>
+      previous.key === key
+        ? { key, dir: previous.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' },
+    )
+
+  const columns: Column<PlatformRestaurant>[] = [
+    {
+      key: 'name',
+      header: 'Restaurant',
+      sortable: true,
+      cell: (row) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={row.name} src={row.logo_url} size="md" />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ink">{row.name}</p>
+            <p className="truncate text-[11px] text-muted">/{row.slug}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'owner',
+      header: 'Owner',
+      hideBelow: 'lg',
+      cell: (row) => (
+        <div className="min-w-0">
+          <p className="truncate text-[13px] text-ink">{row.owner_name}</p>
+          <p className="truncate text-[11px] text-muted">{row.owner_email}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'branches_count',
+      header: 'Branches',
+      sortable: true,
+      align: 'center',
+      hideBelow: 'md',
+      cell: (row) => <span className="tabular-nums text-[13px]">{row.branches_count ?? 0}</span>,
+    },
+    {
+      key: 'plan',
+      header: 'Plan',
+      cell: (row) => {
+        const plan = row.subscription?.plan?.name ?? row.plan_name
+        return plan ? (
+          <div>
+            <p className="text-[13px] font-medium text-ink">{plan}</p>
+            <p className="text-[11px] text-muted">
+              {row.subscription ? titleCase(row.subscription.billing_cycle) : 'No subscription'}
+            </p>
+          </div>
+        ) : (
+          <span className="text-xs text-muted">—</span>
+        )
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      key: 'created_at',
+      header: 'Joined',
+      sortable: true,
+      hideBelow: 'xl',
+      cell: (row) => <span className="text-xs text-muted">{formatDate(row.created_at)}</span>,
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      cell: (row) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Actions for ${row.name}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent onClick={(event) => event.stopPropagation()}>
+            <DropdownMenuLabel>Manage</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => navigate(`/platform/restaurants/${row.id}`)}>
+              <Eye className="h-4 w-4" /> View details
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {row.status === 'pending' ? (
+              <DropdownMenuItem
+                onSelect={() => approve.mutate(row.id)}
+                disabled={approve.isPending && approve.variables === row.id}
+              >
+                <CheckCircle2 className="h-4 w-4" /> Approve restaurant
+              </DropdownMenuItem>
+            ) : null}
+            {row.status === 'suspended' || row.status === 'cancelled' ? (
+              <DropdownMenuItem
+                onSelect={() => activate.mutate(row.id)}
+                disabled={activate.isPending && activate.variables === row.id}
+              >
+                <Play className="h-4 w-4" /> Activate restaurant
+              </DropdownMenuItem>
+            ) : null}
+            {row.status === 'active' ? (
+              <DropdownMenuItem variant="danger" onSelect={() => setSuspendTarget(row)}>
+                <Ban className="h-4 w-4" /> Suspend restaurant
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+    },
+  ]
+
+  const rows = restaurants.data?.data ?? []
+  const hasFilters = Boolean(debouncedSearch || planId || status !== 'all')
+
+  return (
+    <div className="page-container space-y-6">
+      <PageHeader
+        eyebrow="Platform"
+        title="Restaurants"
+        description="Every restaurant workspace on GOSIKA RMS, with subscription and access controls."
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> Register restaurant
+          </Button>
+        }
+      />
+
+      <Card>
+        <div className="flex flex-col gap-3 border-b border-line px-5 py-4 xl:flex-row xl:items-center xl:justify-between">
+          <FilterTabs items={STATUS_TABS} value={status} onChange={setStatus} />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <SearchInput
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+              placeholder="Search name, owner, email…"
+              containerClassName="sm:w-64"
+              aria-label="Search restaurants"
+            />
+            <Select
+              value={planId}
+              onChange={(event) => {
+                setPlanId(event.target.value)
+                setPage(1)
+              }}
+              aria-label="Filter by plan"
+              className="sm:w-44"
+            >
+              <option value="">All plans</option>
+              {(plans.data ?? []).map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
+        <DataTable
+          columns={columns}
+          data={rows}
+          loading={restaurants.isLoading}
+          rowKey={(row) => row.id}
+          sort={sort}
+          onSortChange={onSortChange}
+          onRowClick={(row) => navigate(`/platform/restaurants/${row.id}`)}
+          emptyIcon={<Store />}
+          emptyTitle={hasFilters ? 'No restaurants match these filters' : 'No restaurants yet'}
+          emptyDescription={
+            hasFilters
+              ? 'Try a different search or clear the status and plan filters.'
+              : 'Register your first restaurant to start onboarding.'
+          }
+          emptyAction={
+            hasFilters ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearch('')
+                  setPlanId('')
+                  setStatus('all')
+                }}
+              >
+                Clear filters
+              </Button>
+            ) : (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4" /> Register restaurant
+              </Button>
+            )
+          }
+        />
+
+        {restaurants.isError ? (
+          <div className="border-t border-line px-5 py-3 text-xs text-danger">
+            {normalizeApiError(restaurants.error).message}{' '}
+            <button className="font-semibold underline" onClick={() => restaurants.refetch()}>
+              Retry
+            </button>
+          </div>
+        ) : null}
+
+        <div className="border-t border-line px-5 py-3">
+          <Pagination
+            meta={restaurants.data?.meta}
+            page={page}
+            onPageChange={setPage}
+            totalLabel="restaurants"
+          />
+        </div>
+      </Card>
+
+      <RegisterRestaurantDialog open={createOpen} onOpenChange={setCreateOpen} plans={plans.data ?? []} />
+
+      <SuspendRestaurantDialog
+        open={Boolean(suspendTarget)}
+        onOpenChange={(open) => {
+          if (!open) setSuspendTarget(null)
+        }}
+        restaurantName={suspendTarget?.name ?? ''}
+        onSubmit={async (reason) => {
+          if (!suspendTarget) return
+          await suspend.mutateAsync({ id: suspendTarget.id, reason })
+        }}
+      />
+    </div>
+  )
+}

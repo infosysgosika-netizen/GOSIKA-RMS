@@ -1,0 +1,18 @@
+{
+  "name": "gosika-rms-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GOSIKA RMS — Multi-tenant Restaurant Management SaaS monorepo (Laravel 12 API + React Vite SPA served at port 8000)",
+  "scripts": {
+    "build:frontend": "npm --prefix frontend run build",
+    "sync:frontend": "node scripts/sync-frontend.mjs",
+    "build": "npm run build:frontend && npm run sync:frontend",
+    "serve": "npm run build && php backend/artisan serve --host=127.0.0.1 --port=8000",
+    "serve:only": "php backend/artisan serve --host=127.0.0.1 --port=8000",
+    "dev:backend": "php backend/artisan serve --host=127.0.0.1 --port=8000",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "migrate": "php backend/artisan migrate --seed",
+    "test:frontend": "npm --prefix frontend run test",
+    "test:backend": "php backend/artisan test"
+  }
+}

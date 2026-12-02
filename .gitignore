@@ -1,0 +1,16 @@
+node_modules/
+vendor/
+.env
+.env.local
+.env.production
+backend/database/database.sqlite
+backend/storage/logs/*.log
+backend/public/storage
+backend/public/assets/
+backend/public/favicon.svg
+backend/public/icons.svg
+backend/resources/views/spa.blade.php
+frontend/dist/
+.phpunit.result.cache
+.DS_Store
+Thumbs.db

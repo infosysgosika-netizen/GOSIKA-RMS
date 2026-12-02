@@ -1,0 +1,155 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Layers3, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { EmptyState, ErrorState } from '@/components/ui/states'
+import { CardSkeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/ui/page-header'
+import { normalizeApiError } from '@/lib/api/client'
+import type { SubscriptionPlan } from '@/types'
+import { platformApi } from '../api'
+import type { PlanPayload } from '../types'
+import { PlanCard } from '../components/PlanCard'
+import { PlanFormDialog } from '../components/PlanFormDialog'
+
+export default function PlansPage() {
+  const queryClient = useQueryClient()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<SubscriptionPlan | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SubscriptionPlan | null>(null)
+
+  const plans = useQuery({
+    queryKey: ['platform', 'plans'],
+    queryFn: platformApi.listPlans,
+  })
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['platform', 'plans'] })
+    queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions'] })
+    queryClient.invalidateQueries({ queryKey: ['platform', 'dashboard'] })
+  }
+
+  const save = useMutation({
+    mutationFn: ({ id, payload }: { id?: number; payload: PlanPayload }) =>
+      id ? platformApi.updatePlan(id, payload) : platformApi.createPlan(payload),
+    onSuccess: (plan, variables) => {
+      toast.success(variables.id ? `${plan.name} updated` : `${plan.name} created`)
+      setFormOpen(false)
+      setEditing(null)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const remove = useMutation({
+    mutationFn: (id: number) => platformApi.deletePlan(id),
+    onSuccess: () => {
+      toast.success('Plan deleted')
+      setDeleteTarget(null)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const data = plans.data ?? []
+  const subscriberTotal = data.reduce((sum, plan) => sum + (plan.subscribers_count ?? 0), 0)
+
+  return (
+    <div className="page-container space-y-6">
+      <PageHeader
+        eyebrow="Platform"
+        title="Plans & pricing"
+        description={`${data.length} plan${data.length === 1 ? '' : 's'} · ${subscriberTotal} active subscriber${
+          subscriberTotal === 1 ? '' : 's'
+        } across the platform.`}
+        actions={
+          <Button
+            onClick={() => {
+              setEditing(null)
+              setFormOpen(true)
+            }}
+          >
+            <Plus className="h-4 w-4" /> Create plan
+          </Button>
+        }
+      />
+
+      {plans.isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <CardSkeleton key={index} />
+          ))}
+        </div>
+      ) : plans.isError ? (
+        <Card>
+          <ErrorState
+            title="Could not load plans"
+            description={normalizeApiError(plans.error).message}
+            onRetry={() => plans.refetch()}
+          />
+        </Card>
+      ) : data.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Layers3 />}
+            title="No plans yet"
+            description="Create your first plan so restaurants can subscribe."
+            action={
+              <Button
+                onClick={() => {
+                  setEditing(null)
+                  setFormOpen(true)
+                }}
+              >
+                <Plus className="h-4 w-4" /> Create plan
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {data.map((plan) => (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              onEdit={(value) => {
+                setEditing(value)
+                setFormOpen(true)
+              }}
+              onDelete={(value) => setDeleteTarget(value)}
+            />
+          ))}
+        </div>
+      )}
+
+      <PlanFormDialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open)
+          if (!open) setEditing(null)
+        }}
+        plan={editing}
+        submitting={save.isPending}
+        onSubmit={(payload) => save.mutate({ id: editing?.id, payload })}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title={deleteTarget ? `Delete ${deleteTarget.name}?` : 'Delete plan?'}
+        description="Plans with active subscribers cannot be deleted. This action cannot be undone."
+        confirmLabel="Delete plan"
+        variant="danger"
+        loading={remove.isPending}
+        onConfirm={() => {
+          if (deleteTarget) remove.mutate(deleteTarget.id)
+        }}
+      />
+    </div>
+  )
+}
