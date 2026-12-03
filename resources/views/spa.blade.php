@@ -10,9 +10,10 @@
       content="GOSIKA RMS — the operating system for modern restaurants. Point of sale, kitchen display, inventory, analytics and more."
     />
     <title>GOSIKA RMS · Restaurant Management System</title>
+    @viteReactRefresh
+    @vite(['resources/js/main.tsx'])
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

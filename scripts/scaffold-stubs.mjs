@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const root = path.resolve('frontend/src')
+const root = path.resolve('resources/js')
 
 const pages = [
   ['modules/platform/pages/PlatformDashboardPage.tsx', 'PlatformDashboardPage', 'Platform overview', '/platform'],
