@@ -127,6 +127,7 @@ export type CartDraft = Omit<CartItem, 'key'>
 export interface CustomerDetails {
   name: string
   phone: string
+  email: string
 }
 
 export interface PublicOrderItemPayload {
@@ -144,7 +145,7 @@ export interface PublicOrderPayload {
   table_token: string | null
   type: PublicOrderType
   items: PublicOrderItemPayload[]
-  customer: { name: string; phone: string | null }
+  customer: { name: string; phone: string | null; email: string | null }
   notes: string | null
   payment_method: string
 }

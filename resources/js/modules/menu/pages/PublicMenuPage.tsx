@@ -61,6 +61,7 @@ export default function PublicMenuPage() {
         customer: {
           name: payload.customer.name,
           phone: payload.customer.phone || null,
+          email: payload.customer.email || null,
         },
         notes: payload.notes || null,
         payment_method: payload.paymentMethod,

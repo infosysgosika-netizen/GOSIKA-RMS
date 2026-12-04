@@ -6,6 +6,7 @@ import {
   Bike,
   Check,
   CreditCard,
+  Mail,
   Minus,
   Phone,
   Plus,
@@ -53,6 +54,7 @@ interface CartSheetProps {
 type CheckoutForm = {
   name: string
   phone: string
+  email: string
 }
 
 const TYPE_ICONS = {
@@ -106,6 +108,10 @@ export function CartSheet({
                 (value) => !value || /^[0-9+\-()\s]{7,20}$/.test(value),
                 'Enter a valid phone number',
               ),
+        email: z
+          .string()
+          .trim()
+          .refine((value) => !value || z.string().email().safeParse(value).success, 'Enter a valid email address'),
       }),
     [settings.requirePhone],
   )
@@ -116,7 +122,7 @@ export function CartSheet({
     formState: { errors },
   } = useForm<CheckoutForm>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', phone: '' },
+    defaultValues: { name: '', phone: '', email: '' },
   })
 
   const availableTypes = useMemo(() => {
@@ -146,7 +152,7 @@ export function CartSheet({
   const submit = handleSubmit((values) => {
     if (!items.length) return
     onSubmit({
-      customer: { name: values.name.trim(), phone: values.phone.trim() },
+      customer: { name: values.name.trim(), phone: values.phone.trim(), email: values.email.trim() },
       type,
       notes: notes.trim(),
       paymentMethod,
@@ -360,6 +366,25 @@ export function CartSheet({
                   className="h-11 border-[#E4DCCD] bg-white pl-9"
                   invalid={Boolean(errors.phone)}
                   {...register('phone')}
+                />
+              </div>
+            </FormField>
+            <FormField
+              label="Email"
+              htmlFor="customer-email"
+              error={errors.email?.message}
+              hint="Optional, for an emailed receipt when your order is complete"
+            >
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A1988B]" />
+                <Input
+                  id="customer-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className="h-11 border-[#E4DCCD] bg-white pl-9"
+                  invalid={Boolean(errors.email)}
+                  {...register('email')}
                 />
               </div>
             </FormField>

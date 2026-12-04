@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 class TenantProvisioningService
@@ -64,14 +65,14 @@ class TenantProvisioningService
 
             $roles = $this->seedDefaultRoles($tenant);
 
-            $plainPassword = $data['password'] ?? 'Password123!';
             $owner = User::query()->create([
                 'tenant_id' => $tenant->id,
                 'name' => $data['owner_name'],
                 'email' => $data['owner_email'],
                 'phone' => $data['phone'] ?? null,
-                'password' => Hash::make($plainPassword),
+                'password' => Hash::make(Str::random(64)),
                 'is_active' => true,
+                'password_setup_required' => true,
             ]);
 
             $owner->roles()->syncWithoutDetaching([$roles['owner']->id => ['tenant_id' => $tenant->id]]);
@@ -113,12 +114,24 @@ class TenantProvisioningService
 
             $this->seedDefaultSettings($tenant);
 
+            DB::afterCommit(function () use ($owner, $tenant): void {
+                $token = Password::broker()->createToken($owner);
+                $query = http_build_query(['token' => $token, 'email' => $owner->email]);
+                $url = url('/reset-password?'.$query);
+
+                app(TransactionalEmailService::class)->queue(
+                    'owner_setup',
+                    $owner->email,
+                    ['owner_name' => $owner->name, 'restaurant_name' => $tenant->name],
+                    $url,
+                );
+            });
+
             return [
                 'tenant' => $tenant,
                 'owner' => $owner,
                 'branch' => $branch,
                 'subscription' => $subscription,
-                'temporary_password' => $plainPassword,
             ];
         });
     }

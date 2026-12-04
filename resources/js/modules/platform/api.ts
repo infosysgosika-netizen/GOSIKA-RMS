@@ -96,8 +96,10 @@ export const platformApi = {
 
   /* Settings */
   getSettings: () => getData<PlatformSettings>('/platform/settings'),
-  updateSettings: (payload: PlatformSettings) =>
+  updateSettings: (payload: Partial<PlatformSettings>) =>
     putData<PlatformSettings>('/platform/settings', payload),
+  sendTestEmail: (recipient: string) =>
+    postData<{ recipient: string }>('/platform/settings/email/test', { recipient }),
   uploadLogo: (file: File) => {
     const body = new FormData()
     body.append('logo', file)

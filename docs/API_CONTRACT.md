@@ -29,6 +29,7 @@ exactly these paths, envelopes and field names. Any change must be reflected her
 | POST | `/auth/logout` | Revokes current token |
 | GET | `/auth/me` | `AuthUser` |
 | POST | `/auth/forgot-password` | `{email}` → generic success message |
+| POST | `/auth/reset-password` | `{email, token, password, password_confirmation}`; validates a 60-minute reset/setup token |
 
 `AuthUser`:
 ```json
@@ -76,7 +77,10 @@ Platform admins have `is_platform_admin: true`, `tenant_id: null`, `branches: []
 | POST | `/platform/support-tickets/{id}/replies` | `{body, internal}` |
 | GET | `/platform/settings` | key/value config |
 | PUT | `/platform/settings` | update sections |
+| POST | `/platform/settings/email/test` | `{recipient}`; sends a test message using the SMTP settings saved in platform settings |
 | GET | `/platform/audit-logs` | paginated, filters `action,user_id,from,to` |
+
+SMTP settings are saved in the `email` section of `PUT /platform/settings` (`from_name`, `from_email`, `reply_to`, `smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, and `encryption`). The password is encrypted at rest; settings responses return only `smtp_password_configured`. Submitting a blank password preserves the saved password, while `clear_smtp_password: true` removes it.
 
 ## Restaurant portal (`/app/*`, tenant scoped)
 
@@ -168,7 +172,7 @@ Checkout response includes `order`, `payment`, `receipt` (number, printable payl
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/public/menu/{restaurantSlug}/{branchSlug}` | public menu; optional `table` signed token |
-| POST | `/public/orders` | `{restaurant, branch, table_token, items, customer, notes, type}` |
+| POST | `/public/orders` | `{restaurant, branch, table_token, items, customer, notes, type}`; optional `customer.email` receives a receipt after completion |
 | GET | `/public/orders/{trackingToken}/status` | public order status (no PII) |
 
 QR tokens are HMAC-signed; server validates context and product availability.

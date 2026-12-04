@@ -113,6 +113,7 @@ class PublicMenuController extends Controller
             'customer' => ['required', 'array'],
             'customer.name' => ['required', 'string', 'min:2', 'max:80'],
             'customer.phone' => ['nullable', 'string', 'max:24'],
+            'customer.email' => ['nullable', 'email', 'max:254'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.variant_id' => ['nullable', 'integer'],
@@ -165,6 +166,7 @@ class PublicMenuController extends Controller
             'allow_occupied_table' => true,
             'customer_name' => $validated['customer']['name'],
             'customer_phone' => $validated['customer']['phone'] ?? null,
+            'customer_email' => $validated['customer']['email'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'items' => $validated['items'],
         ]);

@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    ->withCommands()
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->api(prepend: [ForceJsonResponse::class]);
         $middleware->alias([

@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
 
     Route::get('/settings', [PlatformSettingsController::class, 'show']);
     Route::put('/settings', [PlatformSettingsController::class, 'update']);
+    Route::post('/settings/email/test', [PlatformSettingsController::class, 'sendTestEmail']);
     Route::post('/settings/logo', [PlatformSettingsController::class, 'uploadLogo']);
     Route::delete('/settings/logo', [PlatformSettingsController::class, 'deleteLogo']);
 

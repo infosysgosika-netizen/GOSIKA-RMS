@@ -18,6 +18,7 @@ class PlatformBrandingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fakeTransactionalEmailTransport();
         $this->seed(DatabaseSeeder::class);
         Storage::fake('public');
         $admin = User::query()->where('email', 'admin@gosika.test')->firstOrFail();

@@ -35,6 +35,8 @@ BROADCAST_CONNECTION=reverb
 PAYMENT_WEBHOOK_SECRET=STRONG_HMAC_SECRET
 ```
 
+SMTP is configured after deployment in **Platform → Settings → Email**; no `MAIL_*` values are required in `.env`. The SMTP password is encrypted in the settings database with `APP_KEY`, never returned by the API, and can be verified using **Send test email**. Keep `APP_KEY` stable, use a verified sender address, and select SSL for providers using port `465` or TLS/STARTTLS for port `587`.
+
 ---
 
 ## Build & Release Steps
@@ -102,3 +104,5 @@ server {
   ```bash
   0 2 * * * mysqldump --single-transaction --routines --triggers gosika_rms | gzip > /var/backups/gosika/gosika_$(date +\%F).sql.gz
   ```
+
+Transactional emails are queued, so keep the queue worker running and restart it after deployments with `php artisan queue:restart`. Configure SMTP in the admin settings before relying on delivery. The scheduler sends subscription expiry emails daily at 09:00 in the application timezone. Platform administrators can set reminder days before expiry and edit branded email copy under **Platform → Settings**. New restaurant owners receive a one-time link to set their password and verify their email (valid for 60 minutes); completed-order receipts are sent only when the customer has provided a valid email address.

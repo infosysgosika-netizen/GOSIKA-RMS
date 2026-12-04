@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -19,6 +20,7 @@ class AuthAndPlatformTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fakeTransactionalEmailTransport();
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -71,7 +73,12 @@ class AuthAndPlatformTest extends TestCase
         ]);
 
         $create->assertStatus(201)->assertJsonPath('data.name', 'Himalayan Bistro');
+        $this->assertArrayNotHasKey('temporary_password', $create->json('data'));
         $tenantId = $create->json('data.id');
+        $restaurantOwner = User::query()->where('email', 'owner@himalayan.test')->firstOrFail();
+        $this->assertTrue($restaurantOwner->password_setup_required);
+        $this->assertNull($restaurantOwner->email_verified_at);
+        $this->assertFalse(Hash::check('Password123!', $restaurantOwner->password));
 
         $this->postJson("/api/v1/platform/restaurants/{$tenantId}/suspend", ['reason' => 'Billing review'])
             ->assertOk()

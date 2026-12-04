@@ -33,6 +33,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->password_setup_required) {
+            throw ValidationException::withMessages([
+                'email' => ['Please use the secure link sent to your email to set a password and verify your account.'],
+            ]);
+        }
+
         if (! $user->is_active) {
             throw ValidationException::withMessages([
                 'email' => ['This account has been deactivated. Contact your administrator.'],
@@ -75,6 +81,31 @@ class AuthController extends Controller
         Password::sendResetLink($request->only('email'));
 
         return ApiResponse::success(['message' => 'If an account exists, a reset link has been sent.']);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = Password::reset($credentials, function (User $user, string $password): void {
+            $user->forceFill([
+                'password' => Hash::make($password),
+                'email_verified_at' => now(),
+                'password_setup_required' => false,
+            ])->save();
+        });
+
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages([
+                'email' => [__($status)],
+            ]);
+        }
+
+        return ApiResponse::success(['message' => 'Your password has been set successfully.']);
     }
 
     private function presentUser(User $user): array

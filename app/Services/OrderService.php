@@ -23,7 +23,10 @@ use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
-    public function __construct(private readonly InventoryService $inventory)
+    public function __construct(
+        private readonly InventoryService $inventory,
+        private readonly TransactionalEmailService $emails,
+    )
     {
     }
 
@@ -47,13 +50,33 @@ class OrderService
 
             $customerId = $data['customer_id'] ?? null;
 
-            if (! $customerId && ! empty($data['customer_phone'])) {
-                $customer = Customer::query()
+            if (! $customerId && (! empty($data['customer_phone']) || ! empty($data['customer_email']))) {
+                $customerQuery = Customer::query()
                     ->withoutGlobalScope('tenant')
-                    ->firstOrCreate(
-                        ['tenant_id' => $tenantId, 'phone' => $data['customer_phone']],
-                        ['name' => $data['customer_name'] ?? 'Walk-in guest', 'email' => $data['customer_email'] ?? null],
-                    );
+                    ->where('tenant_id', $tenantId);
+
+                if (! empty($data['customer_phone'])) {
+                    $customerQuery->where('phone', $data['customer_phone']);
+                } else {
+                    $customerQuery->where('email', $data['customer_email']);
+                }
+
+                $customer = $customerQuery->first();
+
+                if (! $customer) {
+                    $customer = Customer::query()->create([
+                        'tenant_id' => $tenantId,
+                        'name' => $data['customer_name'] ?? 'Walk-in guest',
+                        'phone' => $data['customer_phone'] ?? null,
+                        'email' => $data['customer_email'] ?? null,
+                    ]);
+                } else {
+                    $customer->fill(array_filter([
+                        'name' => $data['customer_name'] ?? null,
+                        'email' => $data['customer_email'] ?? null,
+                    ], fn ($value) => $value !== null && $value !== ''))->save();
+                }
+
                 $customerId = $customer->id;
             }
 
@@ -257,6 +280,7 @@ class OrderService
 
                 $this->updateCustomerStats($order);
                 $this->inventory->consumeOrder($order, $user);
+                $this->queueCustomerReceipt($order);
             }
 
             $this->recordStatus($order, $order->status, 'Payment recorded', $user);
@@ -296,6 +320,7 @@ class OrderService
             if ($status === 'completed') {
                 $this->updateCustomerStats($order);
                 $this->inventory->consumeOrder($order, $user);
+                $this->queueCustomerReceipt($order);
             }
 
             $this->recordStatus($order, $status, $note, $user);
@@ -358,6 +383,46 @@ class OrderService
                 'amount' => (float) $payment->amount,
             ]),
         ];
+    }
+
+    private function queueCustomerReceipt(Order $order): void
+    {
+        $order->loadMissing(['customer', 'branch.tenant', 'items.modifiers', 'payments']);
+        $recipient = $order->customer?->email;
+
+        if (! is_string($recipient) || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+            return;
+        }
+
+        $receipt = $this->receipt($order);
+        $currency = $order->branch?->tenant?->currency ?? 'NPR';
+        $formatAmount = fn ($amount) => number_format((float) $amount, 2).' '.$currency;
+        $items = $receipt['items']->map(fn (array $item) => [
+            'name' => $item['name'].($item['variant'] ? " ({$item['variant']})" : ''),
+            'quantity' => $item['quantity'],
+            'total' => $formatAmount($item['total']),
+        ])->all();
+
+        $this->emails->queueOnce(
+            "order:{$order->id}:receipt",
+            'order_receipt',
+            $recipient,
+            [
+                'customer_name' => $order->customer?->name ?? $order->customer_name ?? 'Guest',
+                'order_number' => $order->number,
+                'restaurant_name' => $order->branch?->tenant?->name ?? 'Restaurant',
+            ],
+            url('/track/'.$order->tracking_token),
+            [
+                'Order number' => $order->number,
+                'Subtotal' => $formatAmount($receipt['subtotal']),
+                'Tax' => $formatAmount($receipt['tax']),
+                'Order total' => $formatAmount($receipt['total']),
+                'Amount paid' => $formatAmount($receipt['paid']),
+                'Balance due' => $formatAmount($receipt['due']),
+            ],
+            $items,
+        );
     }
 
     public function markHeld(Order $order, bool $held = true): Order

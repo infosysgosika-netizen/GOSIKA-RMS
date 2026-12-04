@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use App\Services\TransactionalEmailService;
 
 class User extends Authenticatable
 {
@@ -24,6 +25,7 @@ class User extends Authenticatable
         'password',
         'is_platform_admin',
         'is_active',
+        'password_setup_required',
         'last_login_at',
     ];
 
@@ -40,7 +42,21 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_platform_admin' => 'boolean',
             'is_active' => 'boolean',
+            'password_setup_required' => 'boolean',
         ];
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $query = http_build_query(['token' => $token, 'email' => $this->email]);
+        $url = url('/reset-password?'.$query);
+
+        app(TransactionalEmailService::class)->queue(
+            'password_reset',
+            $this->email,
+            ['user_name' => $this->name],
+            $url,
+        );
     }
 
     public function tenant()

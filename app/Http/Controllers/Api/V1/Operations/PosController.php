@@ -114,6 +114,7 @@ class PosController extends Controller
             'customer_id' => ['nullable', 'integer'],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'customer_phone' => ['nullable', 'string', 'max:32'],
+            'customer_email' => ['nullable', 'email', 'max:254'],
             'notes' => ['nullable', 'string', 'max:500'],
             'discount' => ['nullable', 'array'],
             'discount.type' => ['nullable', 'in:percent,fixed'],

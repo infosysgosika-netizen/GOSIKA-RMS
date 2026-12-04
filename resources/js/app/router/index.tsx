@@ -10,6 +10,7 @@ import NotFoundPage from '@/app/router/NotFoundPage'
 
 import LoginPage from '@/modules/auth/pages/LoginPage'
 import ForgotPasswordPage from '@/modules/auth/pages/ForgotPasswordPage'
+import ResetPasswordPage from '@/modules/auth/pages/ResetPasswordPage'
 
 // Platform portal
 import PlatformDashboardPage from '@/modules/platform/pages/PlatformDashboardPage'
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
 
   {
     path: '/menu/:restaurantSlug/:branchSlug',

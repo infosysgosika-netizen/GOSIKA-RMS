@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Mail\TransactionalEmail;
 use App\Models\PlatformSetting;
+use App\Services\EmailTemplateDefaults;
+use App\Services\PlatformMailSettings;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 class PlatformSettingsController extends Controller
 {
+    public function __construct(private readonly PlatformMailSettings $mailSettings)
+    {
+    }
+
     public function show(): JsonResponse
     {
         return ApiResponse::success($this->grouped());
@@ -31,11 +39,34 @@ class PlatformSettingsController extends Controller
             'company' => ['sometimes', 'array'],
             'subscription_defaults' => ['sometimes', 'array'],
             'email' => ['sometimes', 'array'],
+            'subscription_defaults.email_reminder_days' => ['sometimes', 'array', 'max:10'],
+            'subscription_defaults.email_reminder_days.*' => ['integer', 'min:1', 'max:90', 'distinct'],
+            'email.from_name' => ['sometimes', 'string', 'max:120'],
+            'email.from_email' => ['sometimes', 'nullable', 'email', 'max:254'],
+            'email.reply_to' => ['nullable', 'email', 'max:254'],
+            'email.smtp_host' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'email.smtp_port' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'email.smtp_username' => ['nullable', 'string', 'max:255'],
+            'email.smtp_password' => ['nullable', 'string', 'max:1000'],
+            'email.smtp_password_configured' => ['sometimes', 'boolean'],
+            'email.clear_smtp_password' => ['sometimes', 'boolean'],
+            'email.encryption' => ['sometimes', 'in:tls,ssl,none'],
+            'email_templates' => ['sometimes', 'array'],
+            'email_templates.*.label' => ['sometimes', 'string', 'max:100'],
+            'email_templates.*.subject' => ['sometimes', 'string', 'min:1', 'max:180', 'not_regex:/[\r\n]/'],
+            'email_templates.*.heading' => ['sometimes', 'string', 'min:1', 'max:180'],
+            'email_templates.*.body' => ['sometimes', 'string', 'max:5000'],
+            'email_templates.*.action_label' => ['sometimes', 'string', 'min:1', 'max:100'],
             'payments' => ['sometimes', 'array'],
             'notifications' => ['sometimes', 'array'],
         ]);
 
         foreach ($sections as $group => $values) {
+            if ($group === 'email') {
+                $this->mailSettings->update($values);
+                continue;
+            }
+
             PlatformSetting::query()->updateOrCreate(
                 ['key' => "section_{$group}"],
                 ['group' => $group, 'value' => $values],
@@ -45,6 +76,35 @@ class PlatformSettingsController extends Controller
         AuditLogger::log('platform_settings.updated', 'Updated platform configuration', null, ['sections' => array_keys($sections)], $request);
 
         return ApiResponse::success($this->grouped(), 'Platform settings saved.');
+    }
+
+    public function sendTestEmail(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'recipient' => ['required', 'email', 'max:254'],
+        ]);
+
+        try {
+            $settings = $this->mailSettings->configure();
+        } catch (RuntimeException $exception) {
+            return ApiResponse::error($exception->getMessage(), 422);
+        }
+
+        Mail::mailer('smtp')->to($validated['recipient'])->send(new TransactionalEmail(
+            'GOSIKA RMS SMTP test',
+            'Your email settings are working',
+            'This test email confirms that GOSIKA RMS can send mail using the SMTP settings saved in Platform Settings.',
+            null,
+            'Open GOSIKA RMS',
+            null,
+            [],
+            [],
+            $settings['reply_to'],
+        ));
+
+        AuditLogger::log('platform_settings.email_tested', 'Sent an SMTP test email', null, [], $request);
+
+        return ApiResponse::success(['recipient' => $validated['recipient']], 'Test email sent.');
     }
 
     public function uploadLogo(Request $request): JsonResponse
@@ -116,17 +176,10 @@ class PlatformSettingsController extends Controller
                 'currency' => 'NPR',
                 'auto_renew' => true,
                 'prorate_upgrades' => true,
+                'email_reminder_days' => [7, 3, 1],
             ],
-            'email' => [
-                'from_name' => $rows->get('email_from_name')?->value ?? 'GOSIKA RMS',
-                'from_email' => $rows->get('email_from_address')?->value ?? 'billing@gosika.com',
-                'reply_to' => 'support@gosika.com',
-                'smtp_host' => '',
-                'smtp_port' => 587,
-                'smtp_username' => '',
-                'smtp_password' => '',
-                'encryption' => 'tls',
-            ],
+            'email' => $this->mailSettings->present(),
+            'email_templates' => EmailTemplateDefaults::all(),
             'payments' => [
                 'currency' => 'NPR',
                 'tax_percent' => 13,
@@ -145,10 +198,18 @@ class PlatformSettingsController extends Controller
             ],
         ];
 
-        foreach (array_keys($defaults) as $group) {
+        foreach (['company', 'subscription_defaults', 'email_templates', 'payments', 'notifications'] as $group) {
             $stored = $rows->get("section_{$group}")?->value;
             if (is_array($stored)) {
-                $defaults[$group] = array_merge($defaults[$group], $stored);
+                if ($group === 'email_templates') {
+                    foreach ($stored as $templateKey => $templateValues) {
+                        if (isset($defaults[$group][$templateKey]) && is_array($templateValues)) {
+                            $defaults[$group][$templateKey] = array_merge($defaults[$group][$templateKey], $templateValues);
+                        }
+                    }
+                } else {
+                    $defaults[$group] = array_merge($defaults[$group], $stored);
+                }
             }
         }
 

@@ -46,16 +46,56 @@ const DEFAULT_SETTINGS: PlatformSettings = {
     currency: 'NPR',
     auto_renew: true,
     prorate_upgrades: true,
+    email_reminder_days: [7, 3, 1],
   },
   email: {
     from_name: 'GOSIKA RMS',
-    from_email: 'billing@gosika.com',
-    reply_to: 'support@gosika.com',
+    from_email: '',
+    reply_to: '',
     smtp_host: '',
     smtp_port: 587,
     smtp_username: '',
     smtp_password: '',
+    smtp_password_configured: false,
+    clear_smtp_password: false,
     encryption: 'tls',
+  },
+  email_templates: {
+    owner_setup: {
+      label: 'Restaurant owner account setup',
+      subject: 'Set up your {{restaurant_name}} account',
+      heading: 'Welcome to {{restaurant_name}}',
+      body: 'Hello {{owner_name}},\n\nYour restaurant workspace is ready. Set a password and verify your email to activate your owner account.\n\nThis secure link expires in 60 minutes.',
+      action_label: 'Set password and verify email',
+    },
+    password_reset: {
+      label: 'Password reset',
+      subject: 'Reset your GOSIKA RMS password',
+      heading: 'Reset your password',
+      body: 'Hello {{user_name}},\n\nWe received a request to reset your GOSIKA RMS password.\n\nIf you did not request this, you can ignore this email. This link expires in 60 minutes.',
+      action_label: 'Reset password',
+    },
+    subscription_expiring: {
+      label: 'Subscription expiring',
+      subject: '{{restaurant_name}} subscription expires soon',
+      heading: 'Subscription ending soon',
+      body: 'Hello {{owner_name}},\n\nYour {{plan_name}} subscription for {{restaurant_name}} expires on {{ends_at}} (in {{days_remaining}} days). Renew before then to avoid interruption.',
+      action_label: 'View subscription',
+    },
+    subscription_expired: {
+      label: 'Subscription expired',
+      subject: '{{restaurant_name}} subscription has expired',
+      heading: 'Subscription expired',
+      body: 'Hello {{owner_name}},\n\nThe {{plan_name}} subscription for {{restaurant_name}} expired on {{ends_at}}. Contact GOSIKA support or renew your subscription to continue service.',
+      action_label: 'View subscription',
+    },
+    order_receipt: {
+      label: 'Completed order receipt',
+      subject: 'Receipt for order {{order_number}} at {{restaurant_name}}',
+      heading: 'Thank you for your order',
+      body: 'Hello {{customer_name}},\n\nYour order {{order_number}} at {{restaurant_name}} is complete. Your receipt is below.',
+      action_label: 'View order',
+    },
   },
   payments: {
     currency: 'NPR',
@@ -83,6 +123,10 @@ export default function PlatformSettingsPage() {
   })
 
   const [form, setForm] = useState<PlatformSettings>(DEFAULT_SETTINGS)
+  const [reminderDaysInput, setReminderDaysInput] = useState(
+    DEFAULT_SETTINGS.subscription_defaults.email_reminder_days.join(', '),
+  )
+  const [testRecipient, setTestRecipient] = useState('')
 
   useEffect(() => {
     if (!query.data) return
@@ -93,9 +137,16 @@ export default function PlatformSettingsPage() {
         ...(query.data.subscription_defaults ?? {}),
       },
       email: { ...DEFAULT_SETTINGS.email, ...(query.data.email ?? {}) },
+      email_templates: {
+        ...DEFAULT_SETTINGS.email_templates,
+        ...(query.data.email_templates ?? {}),
+      },
       payments: { ...DEFAULT_SETTINGS.payments, ...(query.data.payments ?? {}) },
       notifications: { ...DEFAULT_SETTINGS.notifications, ...(query.data.notifications ?? {}) },
     })
+    setReminderDaysInput(
+      (query.data.subscription_defaults?.email_reminder_days ?? DEFAULT_SETTINGS.subscription_defaults.email_reminder_days).join(', '),
+    )
   }, [query.data])
 
   const saveMutation = useMutation({
@@ -105,6 +156,21 @@ export default function PlatformSettingsPage() {
       toast.success('Platform settings saved')
     },
     onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const testEmailMutation = useMutation({
+    mutationFn: async () => {
+      await platformApi.updateSettings({ email: form.email })
+      return platformApi.sendTestEmail(testRecipient)
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['platform', 'settings'] })
+      toast.success(`Test email sent to ${testRecipient}`)
+    },
+    onError: async (error) => {
+      await queryClient.invalidateQueries({ queryKey: ['platform', 'settings'] })
+      toast.error(normalizeApiError(error).message)
+    },
   })
 
   const logoMutation = useMutation({
@@ -181,6 +247,9 @@ export default function PlatformSettingsPage() {
           </TabsTrigger>
           <TabsTrigger value="email">
             <Mail className="h-4 w-4" /> Email
+          </TabsTrigger>
+          <TabsTrigger value="email-templates">
+            <Mail className="h-4 w-4" /> Email templates
           </TabsTrigger>
           <TabsTrigger value="notifications">
             <Bell className="h-4 w-4" /> Notifications
@@ -342,6 +411,30 @@ export default function PlatformSettingsPage() {
                     }
                   />
                 </FormField>
+                <FormField
+                  label="Subscription email reminders"
+                  hint="Days before expiry, comma-separated. Use an empty value to disable pre-expiry reminders; the expiry notice remains enabled."
+                >
+                  <Input
+                    value={reminderDaysInput}
+                    onChange={(e) => {
+                      setReminderDaysInput(e.target.value)
+                      const days = e.target.value
+                        .split(',')
+                        .map((value) => value.trim())
+                        .filter((value) => /^\d+$/.test(value))
+                        .map(Number)
+                        .filter((value) => value > 0 && value <= 90)
+                      setForm({
+                        ...form,
+                        subscription_defaults: {
+                          ...form.subscription_defaults,
+                          email_reminder_days: [...new Set(days)].sort((a, b) => b - a),
+                        },
+                      })
+                    }}
+                  />
+                </FormField>
               </div>
               <div className="space-y-3 rounded-lg border border-line bg-[#FAFBF8] p-4">
                 <Switch
@@ -441,41 +534,214 @@ export default function PlatformSettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Email & SMTP configuration</CardTitle>
-              <CardDescription>Outgoing sender identity used for notifications and password resets.</CardDescription>
+              <CardDescription>
+                Configure outgoing email here. Sending a test saves these email settings first. SMTP passwords are encrypted at rest and never returned by the API.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <FormField label="From name">
-                <Input
-                  value={form.email.from_name}
-                  onChange={(e) => setForm({ ...form, email: { ...form.email, from_name: e.target.value } })}
-                />
-              </FormField>
-              <FormField label="From email">
-                <Input
-                  type="email"
-                  value={form.email.from_email}
-                  onChange={(e) => setForm({ ...form, email: { ...form.email, from_email: e.target.value } })}
-                />
-              </FormField>
-              <FormField label="SMTP host">
-                <Input
-                  value={form.email.smtp_host ?? ''}
-                  onChange={(e) => setForm({ ...form, email: { ...form.email, smtp_host: e.target.value } })}
-                />
-              </FormField>
-              <FormField label="SMTP port">
-                <Input
-                  type="number"
-                  value={form.email.smtp_port}
-                  onChange={(e) =>
-                    setForm({ ...form, email: { ...form.email, smtp_port: Number(e.target.value) || 587 } })
-                  }
-                />
-              </FormField>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="From name">
+                  <Input
+                    value={form.email.from_name}
+                    onChange={(e) => setForm({ ...form, email: { ...form.email, from_name: e.target.value } })}
+                  />
+                </FormField>
+                <FormField label="From email">
+                  <Input
+                    type="email"
+                    value={form.email.from_email}
+                    onChange={(e) => setForm({ ...form, email: { ...form.email, from_email: e.target.value } })}
+                  />
+                </FormField>
+                <FormField label="Reply-to email">
+                  <Input
+                    type="email"
+                    value={form.email.reply_to}
+                    onChange={(e) => setForm({ ...form, email: { ...form.email, reply_to: e.target.value } })}
+                  />
+                </FormField>
+                <FormField label="SMTP host">
+                  <Input
+                    placeholder="smtp.gmail.com"
+                    value={form.email.smtp_host}
+                    onChange={(e) => setForm({ ...form, email: { ...form.email, smtp_host: e.target.value } })}
+                  />
+                </FormField>
+                <FormField label="SMTP port">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={form.email.smtp_port}
+                    onChange={(e) => setForm({ ...form, email: { ...form.email, smtp_port: Number(e.target.value) || 587 } })}
+                  />
+                </FormField>
+                <FormField label="Encryption">
+                  <Select
+                    value={form.email.encryption}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        email: { ...form.email, encryption: e.target.value as 'tls' | 'ssl' | 'none' },
+                      })
+                    }
+                  >
+                    <option value="tls">TLS / STARTTLS</option>
+                    <option value="ssl">SSL</option>
+                    <option value="none">None</option>
+                  </Select>
+                </FormField>
+                <FormField label="SMTP username">
+                  <Input
+                    autoComplete="off"
+                    value={form.email.smtp_username}
+                    onChange={(e) => setForm({ ...form, email: { ...form.email, smtp_username: e.target.value } })}
+                  />
+                </FormField>
+                <FormField
+                  label="SMTP password / app password"
+                  hint={form.email.smtp_password_configured ? 'A password is saved securely. Leave blank to keep it unchanged.' : undefined}
+                >
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.email.smtp_password}
+                    placeholder={form.email.smtp_password_configured ? 'Saved securely' : ''}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        email: {
+                          ...form.email,
+                          smtp_password: e.target.value,
+                          clear_smtp_password: false,
+                        },
+                      })
+                    }
+                  />
+                </FormField>
+                {form.email.smtp_password_configured ? (
+                  <div className="flex items-center rounded-lg border border-line bg-[#FAFBF8] p-3">
+                    <Switch
+                      checked={form.email.clear_smtp_password}
+                      onChange={(checked) =>
+                        setForm({ ...form, email: { ...form.email, clear_smtp_password: checked, smtp_password: '' } })
+                      }
+                      label="Clear saved SMTP password"
+                    />
+                  </div>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-3 rounded-lg border border-line bg-[#FAFBF8] p-4 sm:flex-row sm:items-end">
+                <FormField label="Send test email to">
+                  <Input
+                    type="email"
+                    value={testRecipient}
+                    placeholder="you@example.com"
+                    onChange={(e) => setTestRecipient(e.target.value)}
+                  />
+                </FormField>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!testRecipient}
+                  loading={testEmailMutation.isPending}
+                  onClick={() => testEmailMutation.mutate()}
+                >
+                  <Mail className="h-4 w-4" /> Send test email
+                </Button>
+              </div>
+              <p className="text-xs leading-relaxed text-muted">
+                Gmail users: enable 2-Step Verification and use a Google App Password as the SMTP password (paste the 16-character value without spaces). Do not use your regular Gmail password.
+              </p>
             </CardContent>
             <CardFooter className="justify-end">
               <Button onClick={() => saveMutation.mutate(form)} loading={saveMutation.isPending}>
                 <Save className="h-4 w-4" /> Save email settings
+              </Button>
+            </CardFooter>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="email-templates">
+          <Card>
+            <CardHeader>
+              <CardTitle>Transactional email templates</CardTitle>
+              <CardDescription>
+                Edit the subject and copy for account setup, password reset, subscription expiry, and order receipts.
+                The platform logo and layout are applied automatically. Use tokens such as {'{{restaurant_name}}'} in your copy.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {(Object.keys(form.email_templates) as Array<keyof PlatformSettings['email_templates']>).map((key) => {
+                const template = form.email_templates[key]
+                return (
+                  <section key={key} className="space-y-3 rounded-xl border border-line p-4">
+                    <h3 className="font-semibold text-ink">{template.label}</h3>
+                    <FormField label="Subject">
+                      <Input
+                        value={template.subject}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            email_templates: {
+                              ...form.email_templates,
+                              [key]: { ...template, subject: e.target.value },
+                            },
+                          })
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Heading">
+                      <Input
+                        value={template.heading}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            email_templates: {
+                              ...form.email_templates,
+                              [key]: { ...template, heading: e.target.value },
+                            },
+                          })
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Body">
+                      <textarea
+                        rows={5}
+                        className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-forest"
+                        value={template.body}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            email_templates: {
+                              ...form.email_templates,
+                              [key]: { ...template, body: e.target.value },
+                            },
+                          })
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Button label">
+                      <Input
+                        value={template.action_label}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            email_templates: {
+                              ...form.email_templates,
+                              [key]: { ...template, action_label: e.target.value },
+                            },
+                          })
+                        }
+                      />
+                    </FormField>
+                  </section>
+                )
+              })}
+            </CardContent>
+            <CardFooter className="justify-end">
+              <Button onClick={() => saveMutation.mutate(form)} loading={saveMutation.isPending}>
+                <Save className="h-4 w-4" /> Save email templates
               </Button>
             </CardFooter>
           </Card>

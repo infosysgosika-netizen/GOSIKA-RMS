@@ -23,6 +23,7 @@ class PosKitchenInventoryE2ETest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fakeTransactionalEmailTransport();
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -63,6 +64,9 @@ class PosKitchenInventoryE2ETest extends TestCase
             ->postJson('/api/v1/pos/orders', [
                 'type' => 'dine_in',
                 'table_id' => $table->id,
+                'customer_name' => 'Receipt Guest',
+                'customer_phone' => '+9779800000000',
+                'customer_email' => 'receipt.guest@example.test',
                 'items' => [
                     ['product_id' => $momo->id, 'quantity' => 2],
                 ],
@@ -105,6 +109,14 @@ class PosKitchenInventoryE2ETest extends TestCase
             ->assertJsonPath('data.order.status', 'completed')
             ->assertJsonPath('data.order.payment_status', 'paid')
             ->assertJsonStructure(['data' => ['order', 'payment', 'receipt']]);
+        $this->assertDatabaseHas('customers', [
+            'tenant_id' => $owner->tenant_id,
+            'email' => 'receipt.guest@example.test',
+        ]);
+        $this->assertDatabaseHas('email_dispatches', [
+            'event_key' => "order:{$orderId}:receipt",
+            'recipient' => 'receipt.guest@example.test',
+        ]);
 
         // Table should be released
         $this->assertSame('available', $table->refresh()->status);

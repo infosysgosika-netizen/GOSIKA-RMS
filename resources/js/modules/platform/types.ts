@@ -349,17 +349,36 @@ export interface SubscriptionDefaultsSettings {
   currency: string
   auto_renew: boolean
   prorate_upgrades: boolean
+  email_reminder_days: number[]
 }
 
 export interface EmailSettings {
   from_name: string
   from_email: string
-  reply_to?: string
-  smtp_host?: string
+  reply_to: string
+  smtp_host: string
   smtp_port: number
-  smtp_username?: string
-  smtp_password?: string
+  smtp_username: string
+  smtp_password: string
+  smtp_password_configured: boolean
+  clear_smtp_password: boolean
   encryption: 'tls' | 'ssl' | 'none'
+}
+
+export interface EmailTemplateSettings {
+  label: string
+  subject: string
+  heading: string
+  body: string
+  action_label: string
+}
+
+export interface EmailTemplatesSettings {
+  owner_setup: EmailTemplateSettings
+  password_reset: EmailTemplateSettings
+  subscription_expiring: EmailTemplateSettings
+  subscription_expired: EmailTemplateSettings
+  order_receipt: EmailTemplateSettings
 }
 
 export interface PaymentsSettings {
@@ -384,6 +403,7 @@ export interface PlatformSettings {
   company: CompanySettings
   subscription_defaults: SubscriptionDefaultsSettings
   email: EmailSettings
+  email_templates: EmailTemplatesSettings
   payments: PaymentsSettings
   notifications: NotificationSettings
 }
