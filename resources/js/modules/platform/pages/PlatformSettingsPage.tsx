@@ -57,6 +57,7 @@ const DEFAULT_SETTINGS: PlatformSettings = {
     smtp_username: '',
     smtp_password: '',
     smtp_password_configured: false,
+    smtp_password_source: null,
     clear_smtp_password: false,
     encryption: 'tls',
   },
@@ -535,7 +536,7 @@ export default function PlatformSettingsPage() {
             <CardHeader>
               <CardTitle>Email & SMTP configuration</CardTitle>
               <CardDescription>
-                Configure outgoing email here. Sending a test saves these email settings first. SMTP passwords are encrypted at rest and never returned by the API.
+                Existing server MAIL_* settings prefill fields unless Platform Settings already has a value. Sending a test saves these settings first. Passwords are never returned by the API.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -600,13 +601,19 @@ export default function PlatformSettingsPage() {
                 </FormField>
                 <FormField
                   label="SMTP password / app password"
-                  hint={form.email.smtp_password_configured ? 'A password is saved securely. Leave blank to keep it unchanged.' : undefined}
+                  hint={
+                    form.email.smtp_password_source === 'environment'
+                      ? 'A server environment password is configured but never displayed. Leave blank to keep using it, or enter a password to save an encrypted platform override.'
+                      : form.email.smtp_password_source === 'platform'
+                        ? 'A password is saved securely. Leave blank to keep it unchanged.'
+                        : undefined
+                  }
                 >
                   <Input
                     type="password"
                     autoComplete="new-password"
                     value={form.email.smtp_password}
-                    placeholder={form.email.smtp_password_configured ? 'Saved securely' : ''}
+                    placeholder={form.email.smtp_password_configured ? 'Configured securely' : ''}
                     onChange={(e) =>
                       setForm({
                         ...form,
@@ -619,14 +626,14 @@ export default function PlatformSettingsPage() {
                     }
                   />
                 </FormField>
-                {form.email.smtp_password_configured ? (
+                {form.email.smtp_password_source === 'platform' ? (
                   <div className="flex items-center rounded-lg border border-line bg-[#FAFBF8] p-3">
                     <Switch
                       checked={form.email.clear_smtp_password}
                       onChange={(checked) =>
                         setForm({ ...form, email: { ...form.email, clear_smtp_password: checked, smtp_password: '' } })
                       }
-                      label="Clear saved SMTP password"
+                      label="Clear platform password (use server environment password if configured)"
                     />
                   </div>
                 ) : null}

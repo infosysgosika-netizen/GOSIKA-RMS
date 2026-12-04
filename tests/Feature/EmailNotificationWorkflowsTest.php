@@ -8,6 +8,7 @@ use App\Mail\TransactionalEmail;
 use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\PlatformMailSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -149,6 +150,39 @@ class EmailNotificationWorkflowsTest extends TestCase
         $this->assertNotSame($smtpPassword, $storedEmailSettings['smtp_password_encrypted']);
         $this->assertSame($smtpPassword, Crypt::decryptString($storedEmailSettings['smtp_password_encrypted']));
         $this->assertStringNotContainsString($smtpPassword, json_encode($storedEmailSettings));
+    }
+
+    public function test_platform_email_settings_prefill_laravel_mail_config_without_exposing_password(): void
+    {
+        PlatformSetting::query()->where('key', 'section_email')->delete();
+        $environmentPassword = 'environment-only-secret';
+        config([
+            'mail.from.name' => 'Environment Mailer',
+            'mail.from.address' => 'mailer@example.test',
+            'mail.mailers.smtp.host' => 'smtp.environment.test',
+            'mail.mailers.smtp.port' => 587,
+            'mail.mailers.smtp.username' => 'environment-user',
+            'mail.mailers.smtp.password' => $environmentPassword,
+            'mail.mailers.smtp.scheme' => 'smtp',
+        ]);
+        $admin = User::query()->where('email', 'admin@gosika.test')->firstOrFail();
+        $this->actingAs($admin, 'sanctum');
+
+        $response = $this->getJson('/api/v1/platform/settings');
+
+        $response->assertOk()
+            ->assertJsonPath('data.email.from_name', 'Environment Mailer')
+            ->assertJsonPath('data.email.from_email', 'mailer@example.test')
+            ->assertJsonPath('data.email.smtp_host', 'smtp.environment.test')
+            ->assertJsonPath('data.email.smtp_port', 587)
+            ->assertJsonPath('data.email.smtp_username', 'environment-user')
+            ->assertJsonPath('data.email.smtp_password', '')
+            ->assertJsonPath('data.email.smtp_password_configured', true)
+            ->assertJsonPath('data.email.smtp_password_source', 'environment');
+        $this->assertStringNotContainsString($environmentPassword, json_encode($response->json()));
+
+        app(PlatformMailSettings::class)->configure();
+        $this->assertSame($environmentPassword, config('mail.mailers.smtp.password'));
     }
 
     public function test_super_admin_can_send_a_test_email_using_database_smtp_settings(): void

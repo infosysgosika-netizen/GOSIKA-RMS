@@ -361,6 +361,7 @@ export interface EmailSettings {
   smtp_username: string
   smtp_password: string
   smtp_password_configured: boolean
+  smtp_password_source: 'platform' | 'environment' | null
   clear_smtp_password: boolean
   encryption: 'tls' | 'ssl' | 'none'
 }

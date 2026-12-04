@@ -35,7 +35,7 @@ BROADCAST_CONNECTION=reverb
 PAYMENT_WEBHOOK_SECRET=STRONG_HMAC_SECRET
 ```
 
-SMTP is configured after deployment in **Platform → Settings → Email**; no `MAIL_*` values are required in `.env`. The SMTP password is encrypted in the settings database with `APP_KEY`, never returned by the API, and can be verified using **Send test email**. Keep `APP_KEY` stable, use a verified sender address, and select SSL for providers using port `465` or TLS/STARTTLS for port `587`.
+SMTP can be configured in **Platform → Settings → Email**. Existing Laravel `MAIL_*` configuration (including values loaded from `.env`) pre-fills fields when no platform override is saved. Platform overrides are stored in the database; new SMTP passwords are encrypted with `APP_KEY` and never returned by the API. Use **Send test email** to verify delivery. Keep `APP_KEY` stable, use a verified sender address, and select SSL for providers using port `465` or TLS/STARTTLS for port `587`. After changing `.env` values on a server with cached configuration, rebuild the config cache and restart queue workers.
 
 ---
 

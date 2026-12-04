@@ -80,7 +80,7 @@ Platform admins have `is_platform_admin: true`, `tenant_id: null`, `branches: []
 | POST | `/platform/settings/email/test` | `{recipient}`; sends a test message using the SMTP settings saved in platform settings |
 | GET | `/platform/audit-logs` | paginated, filters `action,user_id,from,to` |
 
-SMTP settings are saved in the `email` section of `PUT /platform/settings` (`from_name`, `from_email`, `reply_to`, `smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, and `encryption`). The password is encrypted at rest; settings responses return only `smtp_password_configured`. Submitting a blank password preserves the saved password, while `clear_smtp_password: true` removes it.
+SMTP settings are saved in the `email` section of `PUT /platform/settings` (`from_name`, `from_email`, `reply_to`, `smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, and `encryption`). When a platform override is absent, values are prefilled from Laravel's active `mail` configuration. The password is never returned; responses expose only whether it is configured and whether its source is `platform` or `environment`. Submitting a blank password preserves existing credentials, while `clear_smtp_password: true` removes the platform password and falls back to the environment password if configured.
 
 ## Restaurant portal (`/app/*`, tenant scoped)
 
