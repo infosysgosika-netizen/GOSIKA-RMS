@@ -4,25 +4,28 @@ import { Topbar } from '@/components/layout/Topbar'
 import { platformNav } from '@/app/navigation'
 import { Link } from 'react-router-dom'
 import { Activity, ShieldCheck } from 'lucide-react'
+import { useUiStore } from '@/stores/ui-store'
 
 export function PlatformLayout() {
+  const theme = useUiStore((s) => s.theme)
+
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar
         groups={platformNav}
-        variant="dark"
+        variant={theme === 'dark' ? 'dark' : 'light'}
         homeTo="/platform"
         footer={
-          <div className="rounded-xl border border-white/10 bg-white/5 p-3.5">
-            <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-lime">
+          <div className={theme === 'dark' ? 'rounded-xl border border-white/10 bg-white/5 p-3.5' : 'rounded-xl border border-line bg-canvas p-3.5'}>
+            <p className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] ${theme === 'dark' ? 'text-lime' : 'text-forest'}`}>
               <ShieldCheck className="h-3 w-3" /> Platform access
             </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-white/45">
+            <p className={`mt-1 text-[11px] leading-relaxed ${theme === 'dark' ? 'text-white/45' : 'text-muted'}`}>
               All actions are audited. Support impersonation requires an approved ticket.
             </p>
             <Link
               to="/platform/audit-logs"
-              className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-white/70 hover:text-white"
+              className={`mt-2 inline-flex items-center gap-1 text-[10px] font-semibold ${theme === 'dark' ? 'text-white/70 hover:text-white' : 'text-forest hover:text-forest-700'}`}
             >
               <Activity className="h-3 w-3" /> View audit trail
             </Link>
@@ -30,7 +33,7 @@ export function PlatformLayout() {
         }
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar variant="light" context="platform" />
+        <Topbar variant={theme === 'dark' ? 'dark' : 'light'} context="platform" />
         <main className="min-w-0 flex-1 animate-fade-in">
           <Outlet />
         </main>

@@ -4,6 +4,7 @@ import { PlatformLayout } from '@/components/layout/PlatformLayout'
 import { PosLayout } from '@/components/layout/PosLayout'
 import { KitchenLayout } from '@/components/layout/KitchenLayout'
 import { MenuLayout } from '@/components/layout/MenuLayout'
+import { ThemeLayout } from '@/components/layout/ThemeLayout'
 import { RequireAuth, RequirePlatformAdmin, RequireTenantUser } from '@/app/router/guards'
 import NotFoundPage from '@/app/router/NotFoundPage'
 
@@ -76,18 +77,23 @@ export const router = createBrowserRouter([
         element: <RequirePlatformAdmin />,
         children: [
           {
-            element: <PlatformLayout />,
+            element: <ThemeLayout />,
             children: [
-              { path: '/platform', element: <PlatformDashboardPage /> },
-              { path: '/platform/restaurants', element: <RestaurantsPage /> },
-              { path: '/platform/restaurants/:id', element: <RestaurantDetailPage /> },
-              { path: '/platform/subscriptions', element: <SubscriptionsPage /> },
-              { path: '/platform/plans', element: <PlansPage /> },
-              { path: '/platform/payments', element: <PlatformPaymentsPage /> },
-              { path: '/platform/analytics', element: <PlatformAnalyticsPage /> },
-              { path: '/platform/support', element: <SupportPage /> },
-              { path: '/platform/settings', element: <PlatformSettingsPage /> },
-              { path: '/platform/audit-logs', element: <AuditLogsPage /> },
+              {
+                element: <PlatformLayout />,
+                children: [
+                  { path: '/platform', element: <PlatformDashboardPage /> },
+                  { path: '/platform/restaurants', element: <RestaurantsPage /> },
+                  { path: '/platform/restaurants/:id', element: <RestaurantDetailPage /> },
+                  { path: '/platform/subscriptions', element: <SubscriptionsPage /> },
+                  { path: '/platform/plans', element: <PlansPage /> },
+                  { path: '/platform/payments', element: <PlatformPaymentsPage /> },
+                  { path: '/platform/analytics', element: <PlatformAnalyticsPage /> },
+                  { path: '/platform/support', element: <SupportPage /> },
+                  { path: '/platform/settings', element: <PlatformSettingsPage /> },
+                  { path: '/platform/audit-logs', element: <AuditLogsPage /> },
+                ],
+              },
             ],
           },
         ],
@@ -96,39 +102,44 @@ export const router = createBrowserRouter([
         element: <RequireTenantUser />,
         children: [
           {
-            element: <AppLayout />,
+            element: <ThemeLayout />,
             children: [
-              { path: '/app', element: <DashboardPage /> },
-              { path: '/app/branches', element: <BranchesPage /> },
-              { path: '/app/staff', element: <StaffPage /> },
-              { path: '/app/staff/roles', element: <RolesPage /> },
-              { path: '/app/products', element: <ProductsPage /> },
-              { path: '/app/categories', element: <CategoriesPage /> },
-              { path: '/app/tables', element: <TablesPage /> },
-              { path: '/app/orders', element: <OrdersPage /> },
-              { path: '/app/orders/:id', element: <OrderDetailPage /> },
-              { path: '/app/customers', element: <CustomersPage /> },
-              { path: '/app/inventory', element: <InventoryPage /> },
-              { path: '/app/inventory/recipes', element: <RecipesPage /> },
-              { path: '/app/inventory/suppliers', element: <SuppliersPage /> },
-              { path: '/app/inventory/purchase-orders', element: <PurchaseOrdersPage /> },
-              { path: '/app/inventory/movements', element: <StockMovementsPage /> },
-              { path: '/app/inventory/wastage', element: <WastagePage /> },
-              { path: '/app/payments', element: <PaymentsPage /> },
-              { path: '/app/payments/shifts', element: <ShiftsPage /> },
-              { path: '/app/reports', element: <ReportsPage /> },
-              { path: '/app/settings', element: <SettingsPage /> },
-              { path: '/app/billing', element: <BillingPage /> },
-              { path: '/app/notifications', element: <NotificationsPage /> },
+              {
+                element: <AppLayout />,
+                children: [
+                  { path: '/app', element: <DashboardPage /> },
+                  { path: '/app/branches', element: <BranchesPage /> },
+                  { path: '/app/staff', element: <StaffPage /> },
+                  { path: '/app/staff/roles', element: <RolesPage /> },
+                  { path: '/app/products', element: <ProductsPage /> },
+                  { path: '/app/categories', element: <CategoriesPage /> },
+                  { path: '/app/tables', element: <TablesPage /> },
+                  { path: '/app/orders', element: <OrdersPage /> },
+                  { path: '/app/orders/:id', element: <OrderDetailPage /> },
+                  { path: '/app/customers', element: <CustomersPage /> },
+                  { path: '/app/inventory', element: <InventoryPage /> },
+                  { path: '/app/inventory/recipes', element: <RecipesPage /> },
+                  { path: '/app/inventory/suppliers', element: <SuppliersPage /> },
+                  { path: '/app/inventory/purchase-orders', element: <PurchaseOrdersPage /> },
+                  { path: '/app/inventory/movements', element: <StockMovementsPage /> },
+                  { path: '/app/inventory/wastage', element: <WastagePage /> },
+                  { path: '/app/payments', element: <PaymentsPage /> },
+                  { path: '/app/payments/shifts', element: <ShiftsPage /> },
+                  { path: '/app/reports', element: <ReportsPage /> },
+                  { path: '/app/settings', element: <SettingsPage /> },
+                  { path: '/app/billing', element: <BillingPage /> },
+                  { path: '/app/notifications', element: <NotificationsPage /> },
+                ],
+              },
+              {
+                element: <PosLayout />,
+                children: [{ path: '/pos', element: <PosPage /> }],
+              },
+              {
+                element: <KitchenLayout />,
+                children: [{ path: '/kitchen', element: <KitchenPage /> }],
+              },
             ],
-          },
-          {
-            element: <PosLayout />,
-            children: [{ path: '/pos', element: <PosPage /> }],
-          },
-          {
-            element: <KitchenLayout />,
-            children: [{ path: '/kitchen', element: <KitchenPage /> }],
           },
         ],
       },

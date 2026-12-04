@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, Settings, User as UserIcon } from 'lucide-react'
+import { LogOut, Menu, Moon, Settings, Sun, User as UserIcon } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -24,6 +24,8 @@ interface TopbarProps {
 export function Topbar({ variant = 'light', context = 'restaurant' }: TopbarProps) {
   const user = useAuthStore((s) => s.user)
   const toggleSidebar = useUiStore((s) => s.toggleSidebar)
+  const theme = useUiStore((s) => s.theme)
+  const toggleTheme = useUiStore((s) => s.toggleTheme)
   const logout = useLogout()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
@@ -82,12 +84,27 @@ export function Topbar({ variant = 'light', context = 'restaurant' }: TopbarProp
       </form>
 
       <div className="ml-auto flex items-center gap-1.5 lg:ml-0">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className={
+            dark
+              ? 'rounded-lg p-2 text-white/70 transition-colors hover:bg-white/10'
+              : 'rounded-lg p-2 text-muted transition-colors hover:bg-canvas hover:text-ink'
+          }
+          aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+        >
+          {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        </button>
         <NotificationsMenu dark={dark} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2 rounded-lg p-1 pr-1.5 transition-colors hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+              className={`flex items-center gap-2 rounded-lg p-1 pr-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30 ${
+                dark ? 'hover:bg-white/10' : 'hover:bg-black/5'
+              }`}
               aria-label="Account menu"
             >
               <Avatar name={user?.name} src={user?.avatar_url} size="sm" />

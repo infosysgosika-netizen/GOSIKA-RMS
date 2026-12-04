@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     './resources/views/**/*.blade.php',
     './resources/js/**/*.{ts,tsx}',
@@ -40,16 +41,16 @@ export default {
           soft: '#E8FFD6',
           dark: '#34A300',
         },
-        canvas: '#F7F7F3',
-        surface: '#FFFFFF',
-        ink: '#202B26',
-        muted: '#78837C',
-        line: '#E3E8E4',
-        soft: '#E8F2ED',
-        danger: '#C0392B',
-        warning: '#B7791F',
-        success: '#177245',
-        info: '#2563EB',
+        canvas: 'rgb(var(--rms-canvas) / <alpha-value>)',
+        surface: 'rgb(var(--rms-surface) / <alpha-value>)',
+        ink: 'rgb(var(--rms-ink) / <alpha-value>)',
+        muted: 'rgb(var(--rms-muted) / <alpha-value>)',
+        line: 'rgb(var(--rms-line) / <alpha-value>)',
+        soft: 'rgb(var(--rms-soft) / <alpha-value>)',
+        danger: 'rgb(var(--rms-danger) / <alpha-value>)',
+        warning: 'rgb(var(--rms-warning) / <alpha-value>)',
+        success: 'rgb(var(--rms-success) / <alpha-value>)',
+        info: 'rgb(var(--rms-info) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],

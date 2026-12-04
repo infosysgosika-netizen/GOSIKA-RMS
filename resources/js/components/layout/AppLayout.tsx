@@ -4,20 +4,24 @@ import { Topbar } from '@/components/layout/Topbar'
 import { restaurantNav } from '@/app/navigation'
 import { useAuthStore } from '@/stores/auth-store'
 import { PlanUsageCard } from '@/components/layout/PlanUsageCard'
+import { useUiStore } from '@/stores/ui-store'
 
 export function AppLayout() {
   const user = useAuthStore((s) => s.user)
   const location = useLocation()
+  const theme = useUiStore((s) => s.theme)
+  const variant = theme === 'dark' ? 'dark' : 'light'
 
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar
         groups={restaurantNav}
+        variant={variant}
         homeTo="/app"
         footer={<PlanUsageCard />}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
+        <Topbar variant={variant} />
         <main key={location.pathname} className="min-w-0 flex-1 animate-fade-in">
           <Outlet />
         </main>

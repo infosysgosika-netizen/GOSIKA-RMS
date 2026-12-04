@@ -8,7 +8,33 @@
   :root {
     --sidebar-width: 264px;
     --topbar-height: 64px;
+    --rms-canvas: 247 247 243;
+    --rms-surface: 255 255 255;
+    --rms-inset: 250 251 248;
+    --rms-ink: 32 43 38;
+    --rms-muted: 120 131 124;
+    --rms-line: 227 232 228;
+    --rms-soft: 232 242 237;
+    --rms-danger: 192 57 43;
+    --rms-warning: 183 121 31;
+    --rms-success: 23 114 69;
+    --rms-info: 37 99 235;
     color-scheme: light;
+  }
+
+  :root.dark {
+    --rms-canvas: 17 24 21;
+    --rms-surface: 27 36 32;
+    --rms-inset: 35 46 40;
+    --rms-ink: 235 242 237;
+    --rms-muted: 163 177 169;
+    --rms-line: 57 70 63;
+    --rms-soft: 38 62 49;
+    --rms-danger: 248 113 113;
+    --rms-warning: 245 190 95;
+    --rms-success: 74 190 127;
+    --rms-info: 112 163 255;
+    color-scheme: dark;
   }
 
   html {
@@ -28,6 +54,11 @@
   ::selection {
     background: #cdebd9;
     color: #102a24;
+  }
+
+  :root.dark ::selection {
+    background: #315a43;
+    color: #f1f7f2;
   }
 
   :focus-visible {
@@ -99,6 +130,14 @@
     @apply border-b-0;
   }
 
+  :root.dark .data-table thead th {
+    background-color: rgb(var(--rms-inset));
+  }
+
+  :root.dark .data-table tbody tr:hover {
+    background-color: rgb(var(--rms-inset));
+  }
+
   .skeleton {
     @apply animate-pulse rounded-md bg-line/70;
   }
@@ -123,10 +162,25 @@
   }
 }
 
+/* Neutral inset panels use a fixed brand tint in the light palette. */
+:root.dark [class*="bg-[#FAFBF8]"] {
+  background-color: rgb(var(--rms-inset)) !important;
+}
+
+:root.dark [class~="text-forest"],
+:root.dark [class~="text-forest-500"],
+:root.dark [class~="text-forest-600"] {
+  color: #a3c2b4;
+}
+
 /* Recharts polish */
 .recharts-cartesian-axis-tick-value {
   font-size: 11px;
   fill: #78837c;
+}
+
+:root.dark .recharts-cartesian-axis-tick-value {
+  fill: rgb(var(--rms-muted));
 }
 
 .recharts-default-tooltip {
@@ -136,10 +190,20 @@
   font-size: 12px !important;
 }
 
+:root.dark .recharts-default-tooltip {
+  background-color: rgb(var(--rms-surface)) !important;
+  border-color: rgb(var(--rms-line)) !important;
+  color: rgb(var(--rms-ink)) !important;
+}
+
 .recharts-tooltip-label {
   color: #202b26 !important;
   font-weight: 600 !important;
   margin-bottom: 4px !important;
+}
+
+:root.dark .recharts-tooltip-label {
+  color: rgb(var(--rms-ink)) !important;
 }
 
 /* Print styles used by receipts and reports */

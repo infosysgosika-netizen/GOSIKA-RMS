@@ -1,9 +1,10 @@
 import { Link, Outlet } from 'react-router-dom'
-import { Clock } from 'lucide-react'
+import { Clock, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Logo } from '@/components/brand/Logo'
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher'
 import { useAuthStore } from '@/stores/auth-store'
+import { useUiStore } from '@/stores/ui-store'
 
 function LiveClock() {
   const [now, setNow] = useState(new Date())
@@ -21,6 +22,8 @@ function LiveClock() {
 
 export function PosLayout() {
   const user = useAuthStore((s) => s.user)
+  const theme = useUiStore((s) => s.theme)
+  const toggleTheme = useUiStore((s) => s.toggleTheme)
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas">
@@ -36,6 +39,15 @@ export function PosLayout() {
         </div>
         <div className="ml-auto flex items-center gap-4">
           <LiveClock />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rounded-lg border border-white/15 p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+          >
+            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
           <div className="hidden text-right sm:block">
             <p className="text-xs font-semibold leading-tight">{user?.name}</p>
             <p className="text-[10px] leading-tight text-white/45">Cashier</p>
