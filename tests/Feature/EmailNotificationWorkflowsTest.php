@@ -60,6 +60,8 @@ class EmailNotificationWorkflowsTest extends TestCase
 
     public function test_forgot_password_uses_the_editable_branded_template_and_keeps_generic_response(): void
     {
+        config(['queue.default' => 'database']);
+
         $owner = User::query()->where('email', 'owner@spicegarden.test')->firstOrFail();
         PlatformSetting::query()->updateOrCreate(
             ['key' => 'section_email_templates'],

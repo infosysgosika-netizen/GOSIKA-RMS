@@ -21,6 +21,42 @@ class TransactionalEmailService
         array $details = [],
         array $items = [],
     ): void {
+        dispatch($this->makeJob(
+            $templateKey,
+            $recipient,
+            $variables,
+            $actionUrl,
+            $details,
+            $items,
+        ));
+    }
+
+    public function sendNow(
+        string $templateKey,
+        string $recipient,
+        array $variables = [],
+        ?string $actionUrl = null,
+        array $details = [],
+        array $items = [],
+    ): void {
+        app(\Illuminate\Contracts\Bus\Dispatcher::class)->dispatchSync($this->makeJob(
+            $templateKey,
+            $recipient,
+            $variables,
+            $actionUrl,
+            $details,
+            $items,
+        ));
+    }
+
+    private function makeJob(
+        string $templateKey,
+        string $recipient,
+        array $variables,
+        ?string $actionUrl,
+        array $details,
+        array $items,
+    ): SendTransactionalEmail {
         $defaults = EmailTemplateDefaults::all();
 
         if (! isset($defaults[$templateKey])) {
@@ -44,7 +80,7 @@ class TransactionalEmailService
         $logoPath = is_array($logoSetting) ? ($logoSetting['path'] ?? null) : null;
         $logoUrl = is_string($logoPath) ? Storage::disk('public')->url($logoPath) : null;
 
-        SendTransactionalEmail::dispatch(
+        return new SendTransactionalEmail(
             $recipient,
             strtr((string) $template['subject'], $replacements),
             strtr((string) $template['heading'], $replacements),

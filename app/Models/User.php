@@ -51,7 +51,7 @@ class User extends Authenticatable
         $query = http_build_query(['token' => $token, 'email' => $this->email]);
         $url = url('/reset-password?'.$query);
 
-        app(TransactionalEmailService::class)->queue(
+        app(TransactionalEmailService::class)->sendNow(
             'password_reset',
             $this->email,
             ['user_name' => $this->name],
