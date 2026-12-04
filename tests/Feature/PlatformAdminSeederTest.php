@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -36,18 +37,38 @@ class PlatformAdminSeederTest extends TestCase
         $this->assertDatabaseMissing('tenants', ['slug' => 'spice-garden']);
     }
 
-    public function test_production_seeding_requires_admin_environment_configuration(): void
+    public function test_production_seeding_skips_admin_when_credentials_are_not_configured(): void
     {
         $this->app->detectEnvironment(static fn () => 'production');
 
         config([
-            'gosika.initial_admin.name' => null,
-            'gosika.initial_admin.email' => null,
-            'gosika.initial_admin.password' => null,
+            'gosika.initial_admin.name' => '',
+            'gosika.initial_admin.email' => '',
+            'gosika.initial_admin.password' => '',
+        ]);
+
+        Log::shouldReceive('warning')
+            ->once()
+            ->withArgs(fn (string $message) => str_contains($message, 'Platform admin seeding skipped'));
+
+        app(DatabaseSeeder::class)->run();
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseMissing('tenants', ['slug' => 'spice-garden']);
+    }
+
+    public function test_production_seeding_rejects_partially_configured_admin_credentials(): void
+    {
+        $this->app->detectEnvironment(static fn () => 'production');
+
+        config([
+            'gosika.initial_admin.name' => 'Workspace Administrator',
+            'gosika.initial_admin.email' => '',
+            'gosika.initial_admin.password' => '',
         ]);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Set GOSIKA_ADMIN_NAME, GOSIKA_ADMIN_EMAIL');
+        $this->expectExceptionMessage('To seed a platform admin');
 
         app(DatabaseSeeder::class)->run();
     }
