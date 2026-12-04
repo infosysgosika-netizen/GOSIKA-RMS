@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\PlatformMailSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -88,6 +89,20 @@ class EmailNotificationWorkflowsTest extends TestCase
         $unknownResponse = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'missing@example.test']);
         $unknownResponse->assertOk()
             ->assertJsonPath('data.message', $response->json('data.message'));
+    }
+
+    public function test_transactional_email_builds_reply_to_with_laravel_address_type(): void
+    {
+        $mailer = (new MailManager(app()))->mailer('array');
+
+        $mailer->to('recipient@example.test')->send(new TransactionalEmail(
+            'Test message',
+            'Test heading',
+            'Test body',
+            replyToAddress: 'support@example.test',
+        ));
+
+        $this->assertCount(1, $mailer->getSymfonyTransport()->messages());
     }
 
     public function test_subscription_reminder_days_are_configurable_and_dispatch_is_idempotent(): void

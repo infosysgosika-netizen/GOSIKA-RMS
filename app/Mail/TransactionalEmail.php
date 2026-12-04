@@ -9,7 +9,6 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use Symfony\Component\Mime\Address;
 
 class TransactionalEmail extends Mailable
 {
@@ -35,7 +34,7 @@ class TransactionalEmail extends Mailable
     {
         return new Envelope(
             subject: $this->subjectLine,
-            replyTo: $this->replyToAddress ? [new Address($this->replyToAddress)] : [],
+            replyTo: $this->replyToAddress ? [$this->replyToAddress] : [],
         );
     }
 
