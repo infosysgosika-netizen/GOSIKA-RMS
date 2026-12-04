@@ -88,4 +88,29 @@ class PlatformAdminSeederTest extends TestCase
 
         app(DatabaseSeeder::class)->run();
     }
+
+    public function test_interactive_production_seeding_prompts_for_initial_admin_credentials(): void
+    {
+        $this->app->detectEnvironment(static fn () => 'production');
+
+        config([
+            'gosika.initial_admin.name' => '',
+            'gosika.initial_admin.email' => '',
+            'gosika.initial_admin.password' => '',
+        ]);
+
+        $this->artisan('db:seed', [
+            '--class' => \Database\Seeders\PlatformAdminSeeder::class,
+            '--force' => true,
+        ])
+            ->expectsQuestion('Platform admin name', 'Workspace Administrator')
+            ->expectsQuestion('Platform admin email', 'admin@example.com')
+            ->expectsQuestion('Platform admin password (minimum 8 characters)', 'Abcd1234')
+            ->expectsQuestion('Confirm platform admin password', 'Abcd1234')
+            ->assertExitCode(0);
+
+        $admin = User::query()->where('email', 'admin@example.com')->firstOrFail();
+        $this->assertSame('Workspace Administrator', $admin->name);
+        $this->assertTrue(Hash::check('Abcd1234', $admin->password));
+    }
 }

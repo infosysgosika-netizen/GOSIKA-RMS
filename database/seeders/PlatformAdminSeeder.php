@@ -20,14 +20,29 @@ class PlatformAdminSeeder extends Seeder
         if (($name === null || $name === '')
             && ($email === null || $email === '')
             && ($password === null || $password === '')) {
-            $message = 'Platform admin seeding skipped: configure GOSIKA_ADMIN_NAME, GOSIKA_ADMIN_EMAIL, and GOSIKA_ADMIN_PASSWORD (at least 8 characters) to create the initial admin.';
-            Log::warning($message);
-
             if (isset($this->command)) {
-                $this->command->warn($message);
-            }
+                $name = $this->command->ask('Platform admin name');
+                $email = $this->command->ask('Platform admin email');
+                $password = $this->command->secret('Platform admin password (minimum 8 characters)');
+                $passwordConfirmation = $this->command->secret('Confirm platform admin password');
 
-            return;
+                if (($name === null || $name === '')
+                    && ($email === null || $email === '')
+                    && ($password === null || $password === '')
+                    && ($passwordConfirmation === null || $passwordConfirmation === '')) {
+                    $this->warnMissingCredentials();
+
+                    return;
+                }
+
+                if ($password !== $passwordConfirmation) {
+                    throw new InvalidArgumentException('Platform admin password confirmation does not match.');
+                }
+            } else {
+                $this->warnMissingCredentials();
+
+                return;
+            }
         }
 
         if (! is_string($name) || trim($name) === ''
@@ -47,5 +62,15 @@ class PlatformAdminSeeder extends Seeder
                 'is_active' => true,
             ],
         );
+    }
+
+    private function warnMissingCredentials(): void
+    {
+        $message = 'Platform admin seeding skipped: configure GOSIKA_ADMIN_NAME, GOSIKA_ADMIN_EMAIL, and GOSIKA_ADMIN_PASSWORD (at least 8 characters) to create the initial admin.';
+        Log::warning($message);
+
+        if (isset($this->command)) {
+            $this->command->warn($message);
+        }
     }
 }
