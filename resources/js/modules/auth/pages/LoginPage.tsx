@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Lock, Mail, ShieldCheck, Utensils, BarChart3, ChefHat } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, Utensils, BarChart3, ChefHat } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -20,12 +20,6 @@ const schema = z.object({
 
 type LoginForm = z.infer<typeof schema>
 
-const DEMO_ACCOUNTS = [
-  { label: 'Super Admin', email: 'admin@gosika.test', icon: ShieldCheck },
-  { label: 'Owner', email: 'owner@spicegarden.test', icon: Utensils },
-  { label: 'Cashier', email: 'cashier@spicegarden.test', icon: BarChart3 },
-]
-
 export default function LoginPage() {
   const login = useLogin()
   const token = useAuthStore((s) => s.token)
@@ -37,7 +31,6 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(schema),
@@ -55,12 +48,6 @@ export default function LoginPage() {
     login.mutate(values, {
       onError: (error) => setFormError(normalizeApiError(error).message),
     })
-  }
-
-  const fillDemo = (email: string) => {
-    setValue('email', email)
-    setValue('password', 'Password123!')
-    setFormError(null)
   }
 
   return (
@@ -213,25 +200,6 @@ export default function LoginPage() {
                 Sign in to workspace
               </Button>
             </form>
-
-            <div className="mt-7 rounded-xl border border-line bg-surface p-3.5 shadow-card">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                Demo accounts · password <span className="font-mono text-forest">Password123!</span>
-              </p>
-              <div className="mt-2.5 grid grid-cols-3 gap-2">
-                {DEMO_ACCOUNTS.map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    onClick={() => fillDemo(account.email)}
-                    className="flex flex-col items-center gap-1 rounded-lg border border-line bg-[#FAFBF8] px-2 py-2.5 text-center transition-colors hover:border-forest/30 hover:bg-soft"
-                  >
-                    <account.icon className="h-3.5 w-3.5 text-forest" />
-                    <span className="text-[11px] font-semibold text-ink">{account.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
 
             <p className="mt-6 text-center text-[11px] leading-relaxed text-muted">
               By signing in you agree to the GOSIKA RMS acceptable use policy. <br className="hidden sm:block" />

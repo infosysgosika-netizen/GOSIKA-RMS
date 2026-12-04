@@ -11,7 +11,14 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PermissionSeeder::class,
             PlanSeeder::class,
-            DemoSeeder::class,
         ]);
+
+        if (app()->environment(['local', 'testing'])) {
+            $this->call(DemoSeeder::class);
+
+            return;
+        }
+
+        $this->call(PlatformAdminSeeder::class);
     }
 }

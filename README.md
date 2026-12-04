@@ -38,6 +38,7 @@ GOSIKA RMS is a multi-tenant, commercial-grade Restaurant Management SaaS platfo
    php artisan storage:link
    ```
    > MySQL 8+ is recommended for production (`DB_CONNECTION=mysql` in `.env`). SQLite is preconfigured in `.env.example` for instant local setup.
+   > Local/testing environments seed sample restaurant data. Production seeding creates only the platform admin; configure `GOSIKA_ADMIN_NAME`, `GOSIKA_ADMIN_EMAIL`, and a `GOSIKA_ADMIN_PASSWORD` of at least 12 characters through your environment or secret manager before running `php artisan migrate --seed`.
 
 2. **Build React assets & run Laravel on port 8000**
    ```bash
@@ -59,9 +60,9 @@ GOSIKA RMS is a multi-tenant, commercial-grade Restaurant Management SaaS platfo
 
 ---
 
-## Demo Accounts
+## Local/Test Demo Accounts
 
-All seeded demo accounts use password **`Password123!`**:
+These sample accounts are seeded only in local and testing environments. Production seeding does not create them. All use password **`Password123!`**:
 
 | Role | Email | Portal |
 | --- | --- | --- |

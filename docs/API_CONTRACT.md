@@ -184,4 +184,6 @@ QR tokens are HMAC-signed; server validates context and product availability.
 | Waiter | `waiter@spicegarden.test` | `Password123!` |
 | Kitchen | `kitchen@spicegarden.test` | `Password123!` |
 
+These are local/testing fixtures only; production seeds a platform administrator from `GOSIKA_ADMIN_NAME`, `GOSIKA_ADMIN_EMAIL`, and `GOSIKA_ADMIN_PASSWORD`.
+
 Demo tenant: **Spice Garden** (`spice-garden`), branches `thamel` and `lakeside`.
