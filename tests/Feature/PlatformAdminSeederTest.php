@@ -23,7 +23,7 @@ class PlatformAdminSeederTest extends TestCase
         config([
             'gosika.initial_admin.name' => 'Workspace Administrator',
             'gosika.initial_admin.email' => 'admin@example.com',
-            'gosika.initial_admin.password' => 'a-strong-password',
+            'gosika.initial_admin.password' => 'Abcd1234',
         ]);
 
         app(DatabaseSeeder::class)->run();
@@ -33,7 +33,7 @@ class PlatformAdminSeederTest extends TestCase
         $this->assertSame('Workspace Administrator', $admin->name);
         $this->assertTrue($admin->is_platform_admin);
         $this->assertTrue($admin->is_active);
-        $this->assertTrue(Hash::check('a-strong-password', $admin->password));
+        $this->assertTrue(Hash::check('Abcd1234', $admin->password));
         $this->assertDatabaseMissing('tenants', ['slug' => 'spice-garden']);
     }
 
@@ -69,6 +69,22 @@ class PlatformAdminSeederTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('To seed a platform admin');
+
+        app(DatabaseSeeder::class)->run();
+    }
+
+    public function test_production_seeding_rejects_passwords_shorter_than_eight_characters(): void
+    {
+        $this->app->detectEnvironment(static fn () => 'production');
+
+        config([
+            'gosika.initial_admin.name' => 'Workspace Administrator',
+            'gosika.initial_admin.email' => 'admin@example.com',
+            'gosika.initial_admin.password' => 'abc1234',
+        ]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('at least 8 characters');
 
         app(DatabaseSeeder::class)->run();
     }

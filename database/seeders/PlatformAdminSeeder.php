@@ -20,7 +20,7 @@ class PlatformAdminSeeder extends Seeder
         if (($name === null || $name === '')
             && ($email === null || $email === '')
             && ($password === null || $password === '')) {
-            $message = 'Platform admin seeding skipped: configure GOSIKA_ADMIN_NAME, GOSIKA_ADMIN_EMAIL, and GOSIKA_ADMIN_PASSWORD (at least 12 characters) to create the initial admin.';
+            $message = 'Platform admin seeding skipped: configure GOSIKA_ADMIN_NAME, GOSIKA_ADMIN_EMAIL, and GOSIKA_ADMIN_PASSWORD (at least 8 characters) to create the initial admin.';
             Log::warning($message);
 
             if (isset($this->command)) {
@@ -32,9 +32,9 @@ class PlatformAdminSeeder extends Seeder
 
         if (! is_string($name) || trim($name) === ''
             || ! is_string($email) || filter_var($email, FILTER_VALIDATE_EMAIL) === false
-            || ! is_string($password) || strlen($password) < 12) {
+            || ! is_string($password) || strlen($password) < 8) {
             throw new InvalidArgumentException(
-                'To seed a platform admin, set GOSIKA_ADMIN_NAME, a valid GOSIKA_ADMIN_EMAIL, and a GOSIKA_ADMIN_PASSWORD of at least 12 characters.'
+                'To seed a platform admin, set GOSIKA_ADMIN_NAME, a valid GOSIKA_ADMIN_EMAIL, and a GOSIKA_ADMIN_PASSWORD of at least 8 characters.'
             );
         }
 
