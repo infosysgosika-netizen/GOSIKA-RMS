@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { cn, formatCurrency } from '@/lib/utils'
 import type { OrderDetail, SplitOrderItemPayload } from '@/modules/orders/types'
+import { ProductThumb } from '@/modules/products/components/ProductThumb'
 
 interface SplitBillDialogProps {
   open: boolean
@@ -100,8 +101,13 @@ export function SplitBillDialog({ open, onOpenChange, order, loading = false, on
                   return (
                     <tr key={item.id}>
                       <td>
-                        <p className="font-medium text-ink">{item.product_name}</p>
-                        {item.variant_name ? <p className="text-[11px] text-muted">{item.variant_name}</p> : null}
+                        <div className="flex items-center gap-2">
+                          <ProductThumb name={item.product_name} src={item.image_url} size="sm" />
+                          <div>
+                            <p className="font-medium text-ink">{item.product_name}</p>
+                            {item.variant_name ? <p className="text-[11px] text-muted">{item.variant_name}</p> : null}
+                          </div>
+                        </div>
                       </td>
                       <td className="text-center tabular-nums text-muted">{item.quantity}</td>
                       <td>

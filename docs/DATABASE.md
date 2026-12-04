@@ -21,6 +21,7 @@
 
 ### 2. Catalog & Floor
 - `categories`, `products`, `product_variants`, `modifier_groups`, `modifiers`.
+- Optional media paths: `categories.image_path`, `products.image_path`, `tenants.logo_path`, and `users.avatar_path`. Uploaded files use the public storage disk under a tenant-specific directory.
 - `dining_areas`, `restaurant_tables` (with unique non-guessable `qr_token` per table).
 - `customers` (order counts, total spend, loyalty points).
 - `restaurant_settings` (global + branch-level overrides for tax, service charge, receipts, QR ordering, notifications).

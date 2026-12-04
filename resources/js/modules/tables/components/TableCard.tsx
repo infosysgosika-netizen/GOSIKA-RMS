@@ -2,6 +2,7 @@ import { Users, Wallet } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import type { TableStatus } from '@/types'
 import type { TableRecord } from '@/modules/tables/types'
+import { TableQrCode } from '@/modules/tables/components/TableQrCode'
 
 export const TABLE_STATUS_META: Record<
   TableStatus,
@@ -61,7 +62,7 @@ export function TableCard({
       type="button"
       onClick={onClick}
       className={cn(
-        'group relative flex min-h-[146px] flex-col overflow-hidden rounded-xl border p-4 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop focus-visible:outline-none focus-visible:ring-2',
+        'group relative flex min-h-[166px] flex-col overflow-hidden rounded-xl border p-4 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop focus-visible:outline-none focus-visible:ring-2',
         meta.border,
         meta.surface,
         meta.ring,
@@ -86,25 +87,42 @@ export function TableCard({
         {table.waiter_name ? <span className="truncate">· {table.waiter_name}</span> : null}
       </div>
 
-      <div className="mt-auto pt-3">
-        {table.active_order ? (
-          <div className="rounded-lg border border-line/80 bg-surface/85 px-2.5 py-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-semibold text-ink">
-                {table.active_order.order_number}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-ink">
-                <Wallet className="h-3 w-3 text-muted" />
-                {formatCurrency(table.active_order.total, currency)}
-              </span>
+      <div className="mt-auto flex items-center gap-2 pt-3">
+        <div className="min-w-0 flex-1">
+          {table.active_order ? (
+            <div className="rounded-lg border border-line/80 bg-surface/85 px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[11px] font-semibold text-ink">
+                  {table.active_order.order_number}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold tabular-nums text-ink">
+                  <Wallet className="h-3 w-3 text-muted" />
+                  {formatCurrency(table.active_order.total, currency)}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[10px] capitalize text-muted">
+                {table.active_order.status.replace('_', ' ')}
+              </p>
             </div>
-            <p className="mt-0.5 text-[10px] capitalize text-muted">
-              {table.active_order.status.replace('_', ' ')}
-            </p>
-          </div>
+          ) : (
+            <div className="flex h-[58px] items-center justify-center rounded-lg border border-dashed border-line/90 text-[11px] text-muted/80">
+              {table.status === 'available' ? 'Ready for guests' : 'No active order'}
+            </div>
+          )}
+        </div>
+        {table.qr_url ? (
+          <TableQrCode
+            url={table.qr_url}
+            label={table.name || `Table ${table.number}`}
+            size={58}
+          />
         ) : (
-          <div className="flex h-[46px] items-center justify-center rounded-lg border border-dashed border-line/90 text-[11px] text-muted/80">
-            {table.status === 'available' ? 'Ready for guests' : 'No active order'}
+          <div
+            role="img"
+            aria-label={`QR code for ${table.name || `Table ${table.number}`} unavailable`}
+            className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-md border border-dashed border-line px-1 text-center text-[9px] text-muted"
+          >
+            QR unavailable
           </div>
         )}
       </div>

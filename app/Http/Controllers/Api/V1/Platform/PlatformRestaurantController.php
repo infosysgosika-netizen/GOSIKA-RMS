@@ -7,15 +7,21 @@ namespace App\Http\Controllers\Api\V1\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Order;
+use App\Models\RestaurantSetting;
 use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantProvisioningService;
 use App\Support\ApiResponse;
+use App\Support\Presenters;
 use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class PlatformRestaurantController extends Controller
 {
@@ -156,19 +162,102 @@ class PlatformRestaurantController extends Controller
         ]);
     }
 
-    public function update(Request $request, int $id): JsonResponse
+    public function uploadLogo(Request $request, int $id): JsonResponse
     {
         $tenant = Tenant::query()->findOrFail($id);
         $validated = $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:4096'],
+        ]);
+
+        $file = $validated['file'];
+        $extension = $file->extension();
+        if (! $extension || ! in_array(strtolower($extension), ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            return ApiResponse::error('Unsupported image type.', 422, [
+                'file' => ['Upload a JPEG, PNG, WebP or GIF image.'],
+            ]);
+        }
+
+        $path = $file->storeAs(
+            "tenants/{$tenant->id}/logos",
+            Str::uuid()->toString().'.'.strtolower($extension),
+            'public',
+        );
+
+        return ApiResponse::created([
+            'path' => $path,
+            'url' => Storage::disk('public')->url($path),
+        ], 'Image uploaded.');
+    }
+
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $tenant = Tenant::query()->findOrFail($id);
+        $owner = $tenant->users()
+            ->whereHas('roles', fn ($query) => $query->where('slug', 'owner'))
+            ->first();
+        $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'owner_name' => ['sometimes', 'string', 'max:120'],
-            'owner_email' => ['sometimes', 'email'],
+            'owner_email' => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($owner?->id)],
             'phone' => ['nullable', 'string', 'max:32'],
             'city' => ['nullable', 'string', 'max:80'],
+            'logo_url' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:500',
+                function ($attribute, $value, $fail) use ($id): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+
+                    $normalized = Presenters::normalizeMediaPath($value);
+                    $isRestaurantUpload = $normalized !== null
+                        && str_starts_with($normalized, "tenants/{$id}/logos/")
+                        && ! str_contains($normalized, '..');
+                    $isHostedImage = filter_var($value, FILTER_VALIDATE_URL) !== false
+                        && in_array(parse_url($value, PHP_URL_SCHEME), ['http', 'https'], true);
+
+                    if (! $isRestaurantUpload && ! $isHostedImage) {
+                        $fail('The restaurant logo must be an uploaded image for this restaurant or an HTTP(S) image URL.');
+                    }
+                },
+            ],
             'status' => ['sometimes', 'in:pending,active,suspended,cancelled'],
         ]);
 
-        $tenant->update($validated);
+        DB::transaction(function () use ($tenant, $owner, $validated): void {
+            $tenantUpdates = $validated;
+            unset($tenantUpdates['logo_url']);
+            if (array_key_exists('logo_url', $validated)) {
+                $logoPath = Presenters::normalizeMediaPath($validated['logo_url']);
+                $tenantUpdates['logo_path'] = $logoPath;
+                RestaurantSetting::query()->withoutGlobalScope('tenant')->updateOrCreate(
+                    ['tenant_id' => $tenant->id, 'branch_id' => null, 'key' => 'logo_url'],
+                    ['group' => 'general', 'value' => $logoPath],
+                );
+            }
+
+            $tenant->update($tenantUpdates);
+
+            if ($owner) {
+                $ownerUpdates = [];
+                foreach ([
+                    'owner_name' => 'name',
+                    'owner_email' => 'email',
+                    'phone' => 'phone',
+                ] as $tenantField => $userField) {
+                    if (array_key_exists($tenantField, $validated)) {
+                        $ownerUpdates[$userField] = $validated[$tenantField];
+                    }
+                }
+
+                if ($ownerUpdates !== []) {
+                    $owner->update($ownerUpdates);
+                }
+            }
+        });
+
         AuditLogger::log('tenant.updated', "Updated restaurant {$tenant->name}", $tenant, $validated, $request);
 
         return ApiResponse::success($this->presentRestaurant($tenant->load(['activeSubscription.plan'])->loadCount(['branches', 'users as staff_count'])));
@@ -251,7 +340,7 @@ class PlatformRestaurantController extends Controller
             'address' => $tenant->address,
             'city' => $tenant->city,
             'country' => $tenant->country,
-            'logo_url' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+            'logo_url' => Presenters::mediaUrl($tenant->logo_path),
             'currency' => $tenant->currency,
             'timezone' => $tenant->timezone,
             'status' => $tenant->status,

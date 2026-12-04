@@ -242,7 +242,7 @@ export const usePosCart = create<PosCartState>()(
               key: `order-${order.id}-${item.id}`,
               productId: item.product_id ?? 0,
               productName: item.product_name,
-              imageUrl: null,
+              imageUrl: item.image_url ?? null,
               variantName: item.variant_name,
               basePrice: Math.max(0, unitPrice - modifiersTotal),
               unitPrice,

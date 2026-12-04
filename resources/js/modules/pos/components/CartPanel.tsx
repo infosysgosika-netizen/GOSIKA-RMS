@@ -291,6 +291,18 @@ export function CartPanel({
                     className="rounded-xl border border-line bg-surface p-3 shadow-[0_1px_1px_rgba(16,42,36,0.02)]"
                   >
                     <div className="flex items-start gap-2">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-soft text-forest">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.productName}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <UtensilsCrossed className="h-5 w-5" />
+                        )}
+                      </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold leading-snug text-ink">
                           {item.productName}

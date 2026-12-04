@@ -6,14 +6,15 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -91,18 +92,24 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $status = Password::reset($credentials, function (User $user, string $password): void {
+        $status = Password::reset($credentials, function (User $user, string $password) use ($request): void {
             $user->forceFill([
                 'password' => Hash::make($password),
+                'remember_token' => Str::random(60),
                 'email_verified_at' => now(),
                 'password_setup_required' => false,
             ])->save();
+            $user->tokens()->delete();
+
+            event(new PasswordReset($user));
+            AuditLogger::log('auth.password_reset', 'Reset account password', $user, [], $request);
         });
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages([
-                'email' => [__($status)],
-            ]);
+            $message = __($status);
+            $httpStatus = $status === Password::RESET_THROTTLED ? 429 : 422;
+
+            return ApiResponse::error($message, $httpStatus, ['email' => [$message]]);
         }
 
         return ApiResponse::success(['message' => 'Your password has been set successfully.']);

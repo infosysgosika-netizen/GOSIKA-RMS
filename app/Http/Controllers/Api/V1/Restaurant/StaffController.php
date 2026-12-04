@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\PlanEntitlementService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\Presenters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,7 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:32'],
+            'avatar_url' => ['nullable', 'string', 'max:500'],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string'],
             'branches' => ['required', 'array', 'min:1'],
@@ -74,6 +76,7 @@ class StaffController extends Controller
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone' => $validated['phone'] ?? null,
+                'avatar_path' => Presenters::normalizeMediaPath($validated['avatar_url'] ?? null),
                 'password' => Hash::make($tempPassword),
                 'is_active' => true,
             ]);
@@ -100,6 +103,7 @@ class StaffController extends Controller
             'name' => ['sometimes', 'string', 'max:120'],
             'email' => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($staff->id)],
             'phone' => ['nullable', 'string', 'max:32'],
+            'avatar_url' => ['nullable', 'string', 'max:500'],
             'roles' => ['sometimes', 'array', 'min:1'],
             'roles.*' => ['string'],
             'branches' => ['sometimes', 'array', 'min:1'],
@@ -108,7 +112,11 @@ class StaffController extends Controller
         ]);
 
         DB::transaction(function () use ($staff, $tenantId, $validated) {
-            $staff->update(collect($validated)->only(['name', 'email', 'phone', 'is_active'])->all());
+            $fields = collect($validated)->only(['name', 'email', 'phone', 'is_active'])->all();
+            if (array_key_exists('avatar_url', $validated)) {
+                $fields['avatar_path'] = Presenters::normalizeMediaPath($validated['avatar_url']);
+            }
+            $staff->update($fields);
             $this->syncRolesAndBranches(
                 $staff,
                 $tenantId,
@@ -159,7 +167,7 @@ class StaffController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
-            'avatar_url' => $user->avatar_path ? asset('storage/'.$user->avatar_path) : null,
+            'avatar_url' => Presenters::mediaUrl($user->avatar_path),
             'is_active' => (bool) $user->is_active,
             'roles' => $user->roles->pluck('slug')->values(),
             'branches' => $user->branches->map(fn (Branch $b) => [

@@ -76,7 +76,7 @@ class PublicMenuController extends Controller
             'restaurant' => [
                 'name' => $tenant->name,
                 'slug' => $tenant->slug,
-                'logo_url' => $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+                'logo_url' => $this->restaurantLogo($tenant),
                 'phone' => $tenant->phone,
                 'address' => $tenant->address,
                 'currency' => $tenant->currency,
@@ -198,7 +198,12 @@ class PublicMenuController extends Controller
     {
         $order = Order::query()
             ->withoutGlobalScope('tenant')
-            ->with(['branch.tenant', 'items.modifiers', 'statusHistory'])
+            ->with([
+                'branch.tenant',
+                'items.modifiers',
+                'items.product' => fn ($query) => $query->withoutGlobalScope('tenant'),
+                'statusHistory',
+            ])
             ->where('tracking_token', $trackingToken)
             ->firstOrFail();
 
@@ -229,7 +234,7 @@ class PublicMenuController extends Controller
             'restaurant' => [
                 'name' => $tenant?->name ?? 'Restaurant',
                 'slug' => $tenant?->slug,
-                'logo_url' => $tenant?->logo_path ? asset('storage/'.$tenant->logo_path) : null,
+                'logo_url' => $this->restaurantLogo($tenant),
                 'phone' => $tenant?->phone,
             ],
             'branch' => [
@@ -241,6 +246,7 @@ class PublicMenuController extends Controller
             'items' => $order->items->map(fn ($item) => [
                 'id' => $item->id,
                 'product_name' => $item->product_name,
+                'image_url' => Presenters::mediaUrl($item->product?->image_path),
                 'variant_name' => $item->variant_name,
                 'quantity' => (float) $item->quantity,
                 'unit_price' => (float) $item->unit_price,
@@ -279,5 +285,25 @@ class PublicMenuController extends Controller
             'allow_delivery' => false,
             'estimated_prep_time' => 18,
         ];
+    }
+
+    private function restaurantLogo(?Tenant $tenant): ?string
+    {
+        if (! $tenant) {
+            return null;
+        }
+
+        $path = $tenant->logo_path;
+        if (! $path) {
+            $legacySetting = RestaurantSetting::query()
+                ->withoutGlobalScope('tenant')
+                ->where('tenant_id', $tenant->id)
+                ->whereNull('branch_id')
+                ->where('key', 'logo_url')
+                ->first();
+            $path = is_string($legacySetting?->value) ? $legacySetting->value : null;
+        }
+
+        return Presenters::mediaUrl($path);
     }
 }

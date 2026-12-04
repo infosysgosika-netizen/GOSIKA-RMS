@@ -39,6 +39,7 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'image_url' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
         ]);
@@ -56,6 +57,7 @@ class CategoryController extends Controller
             'name' => $validated['name'],
             'slug' => $slug,
             'description' => $validated['description'] ?? null,
+            'image_path' => Presenters::normalizeMediaPath($validated['image_url'] ?? null),
             'sort_order' => $validated['sort_order'] ?? 0,
             'is_active' => $validated['is_active'] ?? true,
         ]);
@@ -71,11 +73,17 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'image_url' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
         ]);
 
-        $category->update($validated);
+        $fields = collect($validated)->except('image_url')->all();
+        if (array_key_exists('image_url', $validated)) {
+            $fields['image_path'] = Presenters::normalizeMediaPath($validated['image_url']);
+        }
+
+        $category->update($fields);
 
         return ApiResponse::success(Presenters::category($category->refresh()->loadCount('products')));
     }

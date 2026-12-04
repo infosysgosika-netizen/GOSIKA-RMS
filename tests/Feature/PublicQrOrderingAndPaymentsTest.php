@@ -24,6 +24,18 @@ class PublicQrOrderingAndPaymentsTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
+    public function test_each_table_has_a_distinct_qr_link(): void
+    {
+        $tables = RestaurantTable::query()
+            ->withoutGlobalScope('tenant')
+            ->with('branch.tenant')
+            ->get();
+
+        $this->assertNotEmpty($tables);
+        $this->assertCount($tables->count(), $tables->pluck('qr_token')->unique());
+        $this->assertCount($tables->count(), $tables->map(fn (RestaurantTable $table) => $table->qr_url)->filter()->unique());
+    }
+
     public function test_public_qr_menu_ordering_and_tracking_without_pii(): void
     {
         $table = RestaurantTable::query()->withoutGlobalScope('tenant')->firstOrFail();
@@ -65,6 +77,7 @@ class PublicQrOrderingAndPaymentsTest extends TestCase
         $track = $this->getJson("/api/v1/public/orders/{$trackingToken}/status");
         $track->assertOk()
             ->assertJsonPath('data.customer_name', 'Priya')
+            ->assertJsonPath('data.items.0.image_url', '/images/product-photos/chicken-momo.jpg')
             ->assertJsonMissing(['9800001122']);
     }
 

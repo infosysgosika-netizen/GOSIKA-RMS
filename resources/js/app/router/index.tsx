@@ -60,6 +60,7 @@ export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/password/reset/:token', element: <ResetPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
 
   {

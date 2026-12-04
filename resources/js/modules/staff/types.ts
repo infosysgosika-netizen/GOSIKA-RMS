@@ -12,6 +12,7 @@ export interface StaffInviteValues {
   name: string
   email: string
   phone: string
+  avatar_url: string
   roles: string[]
   branches: number[]
 }
@@ -20,6 +21,7 @@ export interface StaffUpdateValues {
   name: string
   email: string
   phone: string
+  avatar_url: string
   roles: string[]
   branches: number[]
   is_active: boolean

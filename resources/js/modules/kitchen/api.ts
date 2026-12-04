@@ -125,6 +125,7 @@ function normalizeItem(value: unknown, index: number): KitchenTicketItem {
     product_id: record.product_id == null ? null : num(record.product_id),
     product_name:
       str(record.product_name) ?? str(record.name) ?? str(record.title) ?? `Item ${index + 1}`,
+    image_url: str(record.image_url),
     variant_name: str(record.variant_name),
     quantity,
     unit_price: unitPrice,

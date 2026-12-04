@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RestaurantSetting;
 use App\Models\Tenant;
 use App\Support\ApiResponse;
+use App\Support\Presenters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,6 +29,7 @@ class SettingsController extends Controller
 
         $validated = $request->validate([
             'restaurant' => ['sometimes', 'array'],
+            'restaurant.logo_url' => ['sometimes', 'nullable', 'string', 'max:500'],
             'receipt' => ['sometimes', 'array'],
             'tax' => ['sometimes', 'array'],
             'qr' => ['sometimes', 'array'],
@@ -45,10 +47,16 @@ class SettingsController extends Controller
                 'timezone' => $r['timezone'] ?? null,
             ], fn ($v) => $v !== null));
 
-            foreach (['restaurant_name' => 'name', 'phone' => 'phone', 'email' => 'email', 'address' => 'address', 'currency' => 'currency', 'timezone' => 'timezone', 'logo_url' => 'logo_url'] as $key => $field) {
+            foreach (['restaurant_name' => 'name', 'phone' => 'phone', 'email' => 'email', 'address' => 'address', 'currency' => 'currency', 'timezone' => 'timezone'] as $key => $field) {
                 if (array_key_exists($field, $r)) {
                     $this->putSetting($tenantId, 'general', $key, $r[$field]);
                 }
+            }
+
+            if (array_key_exists('logo_url', $r)) {
+                $logoPath = Presenters::normalizeMediaPath((string) ($r['logo_url'] ?? ''));
+                $tenant->update(['logo_path' => $logoPath]);
+                $this->putSetting($tenantId, 'general', 'logo_url', $logoPath);
             }
         }
 
@@ -124,7 +132,7 @@ class SettingsController extends Controller
         return [
             'restaurant' => [
                 'name' => (string) $val('restaurant_name', $tenant->name),
-                'logo_url' => (string) $val('logo_url', $tenant->logo_path ? asset('storage/'.$tenant->logo_path) : ''),
+                'logo_url' => Presenters::mediaUrl((string) $val('logo_url', $tenant->logo_path)) ?? '',
                 'phone' => (string) $val('phone', $tenant->phone ?? ''),
                 'email' => (string) $val('email', $tenant->owner_email),
                 'address' => (string) $val('address', $tenant->address ?? ''),

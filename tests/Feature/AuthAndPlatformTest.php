@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Mail\TransactionalEmail;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -43,6 +45,80 @@ class AuthAndPlatformTest extends TestCase
             ->assertJsonPath('data.email', 'admin@gosika.test');
     }
 
+    public function test_user_can_request_and_complete_a_password_reset(): void
+    {
+        $user = User::query()->where('email', 'owner@spicegarden.test')->firstOrFail();
+        $user->forceFill([
+            'password_setup_required' => true,
+            'email_verified_at' => null,
+        ])->save();
+
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])
+            ->assertOk()
+            ->assertJsonPath('data.message', 'If an account exists, a reset link has been sent.');
+
+        $token = null;
+        Mail::assertSent(TransactionalEmail::class, function (TransactionalEmail $mail) use (&$token): bool {
+            $url = (string) $mail->actionUrl;
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $token = $query['token'] ?? null;
+
+            return str_contains($url, '/reset-password?');
+        });
+        $this->assertIsString($token);
+
+        $tokenRecord = $user->createToken('existing-session')->accessToken;
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.message', 'Your password has been set successfully.');
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('NewPassword123!', $user->password));
+        $this->assertFalse($user->password_setup_required);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $tokenRecord->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'auth.password_reset',
+            'entity_id' => $user->id,
+        ]);
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'AnotherPassword123!',
+            'password_confirmation' => 'AnotherPassword123!',
+        ])->assertStatus(422);
+    }
+
+    public function test_password_reset_requires_matching_password_confirmation(): void
+    {
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => 'admin@gosika.test',
+            'token' => 'unused-token',
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'DifferentPassword123!',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('password');
+    }
+
+    public function test_forgot_password_response_does_not_disclose_unknown_accounts(): void
+    {
+        $sentBefore = Mail::sent(TransactionalEmail::class)->count();
+
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'unknown@gosika.test'])
+            ->assertOk()
+            ->assertJsonPath('data.message', 'If an account exists, a reset link has been sent.');
+
+        Mail::assertSentTimes(TransactionalEmail::class, $sentBefore);
+    }
+
     public function test_restaurant_owner_cannot_access_platform_portal(): void
     {
         $owner = User::query()->where('email', 'owner@spicegarden.test')->firstOrFail();
@@ -50,6 +126,46 @@ class AuthAndPlatformTest extends TestCase
 
         $this->getJson('/api/v1/platform/dashboard')->assertStatus(403);
         $this->getJson('/api/v1/platform/restaurants')->assertStatus(403);
+    }
+
+    public function test_platform_admin_can_edit_restaurant_and_primary_owner_details(): void
+    {
+        $admin = User::query()->where('email', 'admin@gosika.test')->firstOrFail();
+        $tenant = Tenant::query()->where('slug', 'spice-garden')->firstOrFail();
+        $owner = User::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('email', $tenant->owner_email)
+            ->firstOrFail();
+        $this->actingAs($admin, 'sanctum');
+
+        $this->patchJson("/api/v1/platform/restaurants/{$tenant->id}", [
+            'owner_email' => 'admin@gosika.test',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('owner_email');
+
+        $this->patchJson("/api/v1/platform/restaurants/{$tenant->id}", [
+            'name' => 'Spice Garden Bistro',
+            'owner_name' => 'Aarav Sharma Updated',
+            'owner_email' => 'aarav.updated@spicegarden.test',
+            'phone' => '+977-9801234567',
+            'city' => 'Lalitpur',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Spice Garden Bistro')
+            ->assertJsonPath('data.owner_email', 'aarav.updated@spicegarden.test');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $owner->id,
+            'name' => 'Aarav Sharma Updated',
+            'email' => 'aarav.updated@spicegarden.test',
+            'phone' => '+977-9801234567',
+        ]);
+        $this->assertDatabaseHas('tenants', [
+            'id' => $tenant->id,
+            'name' => 'Spice Garden Bistro',
+            'city' => 'Lalitpur',
+        ]);
     }
 
     public function test_super_admin_can_provision_suspend_approve_and_impersonate_restaurant(): void

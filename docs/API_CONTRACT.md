@@ -29,7 +29,9 @@ exactly these paths, envelopes and field names. Any change must be reflected her
 | POST | `/auth/logout` | Revokes current token |
 | GET | `/auth/me` | `AuthUser` |
 | POST | `/auth/forgot-password` | `{email}` → generic success message |
-| POST | `/auth/reset-password` | `{email, token, password, password_confirmation}`; validates a 60-minute reset/setup token |
+| POST | `/auth/reset-password` | `{email, token, password, password_confirmation}`; validates a 60-minute reset/setup token. Completing initial owner setup verifies the email and revokes existing sessions. |
+
+Reset emails link to `/reset-password?token=...&email=...`; the frontend also accepts the legacy `/password/reset/{token}?email=...` URL. Forgot-password responses remain generic whether or not the email exists.
 
 `AuthUser`:
 ```json

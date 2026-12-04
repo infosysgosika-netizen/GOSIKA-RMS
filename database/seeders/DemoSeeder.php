@@ -290,7 +290,7 @@ class DemoSeeder extends Seeder
         $result = [];
 
         foreach ($items as [$name, $category, $price, $cost, $prep, $station, $track]) {
-            $result[$name] = Product::query()->updateOrCreate(
+            $product = Product::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'slug' => Str::slug($name)],
                 [
                     'category_id' => $categories[$category]->id,
@@ -308,6 +308,10 @@ class DemoSeeder extends Seeder
                     'sort_order' => 0,
                 ],
             );
+            if (! $product->image_path || Str::startsWith($product->image_path, '/images/demo-products/')) {
+                $product->update(['image_path' => '/images/product-photos/'.Str::slug($name).'.jpg']);
+            }
+            $result[$name] = $product;
         }
 
         return $result;

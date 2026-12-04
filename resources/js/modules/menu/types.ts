@@ -169,6 +169,7 @@ export interface TrackingModifier {
 export interface TrackingItem {
   id: number
   productName: string
+  image_url: string | null
   variantName: string | null
   quantity: number
   unitPrice: number

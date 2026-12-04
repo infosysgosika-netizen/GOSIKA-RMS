@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import QRCode from 'qrcode'
 import { toast } from 'sonner'
 import {
   Copy,
@@ -105,13 +106,29 @@ export function TableDetailDialog({
     }
   }
 
-  const printQrPage = () => {
+  const printQrPage = async () => {
     if (!qrLink) return
     const printWindow = window.open('', '_blank', 'width=560,height=680')
     if (!printWindow) {
       toast.error('Allow pop-ups to print the QR page.')
       return
     }
+
+    let qrImageUrl: string
+    try {
+      qrImageUrl = await QRCode.toDataURL(qrLink, {
+        errorCorrectionLevel: 'H',
+        margin: 4,
+        width: 360,
+      })
+    } catch {
+      printWindow.close()
+      toast.error('Could not generate the table QR code. Please try again.')
+      return
+    }
+
+    if (printWindow.closed) return
+
     const label = table.name || `Table ${table.number}`
     printWindow.document.write(`<!doctype html>
 <html>
@@ -125,8 +142,8 @@ export function TableDetailDialog({
       .eyebrow { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #78837C; }
       h1 { font-size: 26px; margin: 10px 0 4px; letter-spacing: -.02em; }
       .area { font-size: 13px; color: #78837C; margin: 0 0 24px; }
-      .qr-box { border: 1px dashed #CBD5CF; border-radius: 12px; padding: 22px; margin-bottom: 22px; }
-      .qr-box svg { width: 72px; height: 72px; color: #C91D24; }
+      .qr-box { border: 1px solid #E3E8E4; border-radius: 12px; padding: 18px; margin-bottom: 22px; }
+      .qr-image { display: block; width: 280px; height: 280px; max-width: 100%; margin: 0 auto; image-rendering: pixelated; }
       .url { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 11px; word-break: break-all; background: #FFF1EE; border-radius: 8px; padding: 12px; color: #C91D24; }
       .note { margin-top: 18px; font-size: 11px; line-height: 1.6; color: #78837C; }
       @page { margin: 14mm; }
@@ -138,13 +155,7 @@ export function TableDetailDialog({
       <h1>${escapeHtml(label)}</h1>
       <p class="area">${escapeHtml(areaName || 'Dining floor')}</p>
       <div class="qr-box">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-          <path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4"></path>
-        </svg>
-        <p class="note" style="margin-top:12px">QR image is generated from the table token in the app. Use the link below if scanning is unavailable.</p>
+        <img class="qr-image" src="${qrImageUrl}" alt="Scannable QR code for ${escapeHtml(label)}" />
       </div>
       <p class="url">${escapeHtml(qrLink)}</p>
       <p class="note">Print this page and place it on the table. Guests open the link to browse the menu and place an order.</p>
@@ -152,6 +163,23 @@ export function TableDetailDialog({
   </body>
 </html>`)
     printWindow.document.close()
+
+    const qrImage = printWindow.document.querySelector<HTMLImageElement>('.qr-image')
+    if (!qrImage) {
+      printWindow.close()
+      toast.error('Could not prepare the table QR code for printing.')
+      return
+    }
+
+    try {
+      await qrImage.decode()
+    } catch {
+      printWindow.close()
+      toast.error('Could not load the table QR code for printing.')
+      return
+    }
+
+    if (printWindow.closed) return
     printWindow.focus()
     printWindow.print()
   }

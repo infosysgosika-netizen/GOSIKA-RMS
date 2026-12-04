@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type Resolver } from 'react-hook-form'
+import { Controller, useForm, type Resolver } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
+import { ImageUploadField } from '@/components/media/ImageUploadField'
+import { isValidImageReference } from '@/modules/media/validation'
 import { staffApi, rolesApi } from '../api'
 import { branchesApi } from '@/modules/branches/api'
 import type { StaffInviteValues } from '../types'
@@ -14,6 +16,7 @@ const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().min(1, 'Email is required').email('Enter a valid email'),
   phone: z.string().optional().default(''),
+  avatar_url: z.string().refine(isValidImageReference, 'Upload a valid staff image.').optional().default(''),
   roles: z.array(z.string()).min(1, 'Select at least one role'),
   branches: z.array(z.number()).min(1, 'Select at least one branch'),
 })
@@ -31,12 +34,12 @@ export function StaffInviteDialog({ open, onOpenChange }: Props) {
 
   const form = useForm<StaffInviteValues>({
     resolver: zodResolver(schema) as unknown as Resolver<StaffInviteValues>,
-    defaultValues: { name: '', email: '', phone: '', roles: [], branches: [] },
+    defaultValues: { name: '', email: '', phone: '', avatar_url: '', roles: [], branches: [] },
   })
 
   useEffect(() => {
     if (open) {
-      form.reset({ name: '', email: '', phone: '', roles: [], branches: [] })
+      form.reset({ name: '', email: '', phone: '', avatar_url: '', roles: [], branches: [] })
       setTempPassword(null)
     }
   }, [open, form])
@@ -100,6 +103,21 @@ export function StaffInviteDialog({ open, onOpenChange }: Props) {
               <FormField label="Phone" error={form.formState.errors.phone?.message}>
                 <Input {...form.register('phone')} />
               </FormField>
+              <Controller
+                control={form.control}
+                name="avatar_url"
+                render={({ field }) => (
+                  <ImageUploadField
+                    label="Staff avatar"
+                    folder="avatars"
+                    previewName={form.watch('name')}
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    error={form.formState.errors.avatar_url?.message}
+                    className="sm:col-span-2"
+                  />
+                )}
+              />
             </div>
 
             <FormField label="Roles" required error={form.formState.errors.roles?.message as string | undefined}>

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Restaurant;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
 use App\Models\RestaurantActivityLog;
 use App\Models\RestaurantTable;
 use App\Support\ApiResponse;
@@ -76,7 +77,7 @@ class DashboardController extends Controller
             $limit++;
         }
 
-        $bestSellers = OrderItem::query()
+        $bestSellerRows = OrderItem::query()
             ->selectRaw('product_id, product_name, SUM(quantity) as qty_sum, SUM(total) as rev_sum')
             ->where('tenant_id', $tenantId)
             ->whereHas('order', fn ($q) => $q
@@ -93,6 +94,15 @@ class DashboardController extends Controller
                 'quantity' => (float) $row->qty_sum,
                 'revenue' => round((float) $row->rev_sum, 2),
             ]);
+        $bestSellerProducts = Product::query()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('id', $bestSellerRows->pluck('id')->filter()->all())
+            ->get(['id', 'image_path'])
+            ->keyBy('id');
+        $bestSellers = $bestSellerRows->map(fn (array $row) => [
+            ...$row,
+            'image_url' => Presenters::mediaUrl($bestSellerProducts->get($row['id'])?->image_path),
+        ]);
 
         $recentOrders = (clone $ordersBase)
             ->with(['branch:id,name', 'table:id,number,name', 'customer:id,name,phone', 'waiter:id,name'])

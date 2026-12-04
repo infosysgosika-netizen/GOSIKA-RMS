@@ -14,6 +14,7 @@ import {
   LogIn,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Play,
   ReceiptText,
@@ -45,11 +46,13 @@ import { platformApi } from '../api'
 import type { ImpersonateResponse, RestaurantInvoice } from '../types'
 import { InfoRow, UsageMeter } from '../components/primitives'
 import { SuspendRestaurantDialog } from '../components/SuspendRestaurantDialog'
+import { EditRestaurantDialog } from '../components/EditRestaurantDialog'
 
 export default function RestaurantDetailPage() {
   const { id } = useParams()
   const queryClient = useQueryClient()
   const [suspendOpen, setSuspendOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const [impersonateOpen, setImpersonateOpen] = useState(false)
   const [impersonation, setImpersonation] = useState<ImpersonateResponse | null>(null)
 
@@ -286,6 +289,9 @@ export default function RestaurantDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+           <Button variant="secondary" onClick={() => setEditOpen(true)}>
+             <Pencil className="h-4 w-4" /> Edit profile
+           </Button>
             <Button variant="secondary" onClick={() => setImpersonateOpen(true)}>
               <LogIn className="h-4 w-4" /> Impersonate
             </Button>
@@ -506,6 +512,12 @@ export default function RestaurantDetailPage() {
         onSubmit={async (reason) => {
           await suspend.mutateAsync(reason)
         }}
+      />
+
+      <EditRestaurantDialog
+       restaurant={restaurant}
+       open={editOpen}
+       onOpenChange={setEditOpen}
       />
 
       <ConfirmDialog

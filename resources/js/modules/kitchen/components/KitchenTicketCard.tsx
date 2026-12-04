@@ -159,6 +159,18 @@ export function KitchenTicketCard({
                   {complete ? <Check className="h-3 w-3" strokeWidth={3} /> : item.quantity}
                 </span>
               )}
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/10 text-white/50">
+                {item.image_url ? (
+                  <img
+                    src={item.image_url}
+                    alt={item.product_name}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Utensils className="h-4 w-4" />
+                )}
+              </div>
               <div className={cn('min-w-0 flex-1', complete && 'opacity-55')}>
                 <p className={cn('font-semibold text-white', item.quantity > 1 && canCompleteItems && 'pl-0')}>
                   {canCompleteItems ? `${item.quantity}× ` : ''}

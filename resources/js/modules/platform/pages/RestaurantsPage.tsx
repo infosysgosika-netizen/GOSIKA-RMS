@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Ban, CheckCircle2, Eye, MoreHorizontal, Play, Plus, Store } from 'lucide-react'
+import { Ban, CheckCircle2, Eye, MoreHorizontal, Pencil, Play, Plus, Store } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -26,6 +26,7 @@ import { platformApi } from '../api'
 import type { PlatformRestaurant } from '../types'
 import { FilterTabs } from '../components/primitives'
 import { useDebouncedValue } from '../components/hooks'
+import { EditRestaurantDialog } from '../components/EditRestaurantDialog'
 import { RegisterRestaurantDialog } from '../components/RegisterRestaurantDialog'
 import { SuspendRestaurantDialog } from '../components/SuspendRestaurantDialog'
 
@@ -49,6 +50,7 @@ export default function RestaurantsPage() {
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<SortState>({ key: 'created_at', dir: 'desc' })
   const [createOpen, setCreateOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<PlatformRestaurant | null>(null)
   const [suspendTarget, setSuspendTarget] = useState<PlatformRestaurant | null>(null)
 
   const setStatus = (value: string) => {
@@ -205,6 +207,9 @@ export default function RestaurantsPage() {
             <DropdownMenuItem onSelect={() => navigate(`/platform/restaurants/${row.id}`)}>
               <Eye className="h-4 w-4" /> View details
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setEditTarget(row)}>
+              <Pencil className="h-4 w-4" /> Edit restaurant
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             {row.status === 'pending' ? (
               <DropdownMenuItem
@@ -337,6 +342,14 @@ export default function RestaurantsPage() {
       </Card>
 
       <RegisterRestaurantDialog open={createOpen} onOpenChange={setCreateOpen} plans={plans.data ?? []} />
+
+      <EditRestaurantDialog
+        restaurant={editTarget}
+        open={Boolean(editTarget)}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null)
+        }}
+      />
 
       <SuspendRestaurantDialog
         open={Boolean(suspendTarget)}

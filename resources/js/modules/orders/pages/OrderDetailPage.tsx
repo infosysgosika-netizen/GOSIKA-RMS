@@ -46,6 +46,7 @@ import { TransferTableDialog } from '@/modules/orders/components/TransferTableDi
 import { SplitBillDialog } from '@/modules/orders/components/SplitBillDialog'
 import { OrderStatusTimeline } from '@/modules/orders/components/OrderStatusTimeline'
 import { OrderSummaryPanel } from '@/modules/orders/components/OrderSummaryPanel'
+import { ProductThumb } from '@/modules/products/components/ProductThumb'
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -303,7 +304,10 @@ export default function OrderDetailPage() {
                         <td className="min-w-[240px]">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <p className="font-medium text-ink">{item.product_name}</p>
+                              <div className="flex items-center gap-2">
+                                <ProductThumb name={item.product_name} src={item.image_url} size="sm" />
+                                <p className="font-medium text-ink">{item.product_name}</p>
+                              </div>
                               {item.variant_name ? (
                                 <p className="text-[11px] text-muted">{item.variant_name}</p>
                               ) : null}

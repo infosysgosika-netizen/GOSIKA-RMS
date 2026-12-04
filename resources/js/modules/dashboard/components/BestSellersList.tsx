@@ -2,7 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState }
 import { formatCurrency, formatNumber } from '@/lib/utils'
 
 interface Props {
-  items?: Array<{ id: number; name: string; quantity: number; revenue: number }>
+  items?: Array<{ id: number; name: string; image_url?: string | null; quantity: number; revenue: number }>
   currency?: string
 }
 
@@ -27,9 +27,19 @@ export function BestSellersList({ items = [], currency = 'NPR' }: Props) {
               return (
                 <div key={item.id ?? `${item.name}-${index}`}>
                   <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-ink">{item.name}</p>
-                      <p className="text-xs text-muted">{formatNumber(item.quantity)} sold</p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          loading="lazy"
+                          className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : null}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                        <p className="text-xs text-muted">{formatNumber(item.quantity)} sold</p>
+                      </div>
                     </div>
                     <p className="shrink-0 text-sm font-semibold text-ink">{formatCurrency(item.revenue, currency)}</p>
                   </div>

@@ -112,6 +112,7 @@ export interface UpdateRestaurantPayload {
   owner_email?: string
   phone?: string | null
   city?: string | null
+  logo_url?: string | null
   status?: PlatformRestaurantStatus
 }
 

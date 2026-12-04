@@ -203,7 +203,7 @@ export default function TablesPage() {
               <Skeleton className="mb-3 h-5 w-40" />
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <Skeleton key={index} className="h-[146px] w-full rounded-xl" />
+                  <Skeleton key={index} className="h-[166px] w-full rounded-xl" />
                 ))}
               </div>
             </section>

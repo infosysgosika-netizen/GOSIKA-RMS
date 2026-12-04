@@ -502,6 +502,7 @@ function normalizeTrackingItem(value: unknown, index: number): TrackingItem {
     id: num(record.id, index + 1),
     productName:
       str(record.product_name) ?? str(record.name) ?? str(record.title) ?? `Item ${index + 1}`,
+    image_url: mediaUrl(record.image_url),
     variantName: str(record.variant_name),
     quantity,
     unitPrice,

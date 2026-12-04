@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { ImageUploadField } from '@/components/media/ImageUploadField'
 import { Layers3, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import {
   Button,
@@ -24,7 +25,7 @@ import { normalizeApiError } from '@/lib/api/client'
 import type { Category, Product } from '@/types'
 import { productApi, productKeys } from '@/modules/products/api'
 import type { ProductPayload } from '@/modules/products/types'
-import { ProductThumb } from '@/modules/products/components/ProductThumb'
+import { isValidImageReference } from '@/modules/media/validation'
 
 const variantSchema = z.object({
   id: z.number().optional(),
@@ -54,9 +55,7 @@ const schema = z.object({
   barcode: z.string(),
   category_id: z.number().min(1, 'Choose a category'),
   description: z.string(),
-  image_url: z
-    .string()
-    .refine((value) => !value || /^https?:\/\/.+/i.test(value), 'Enter a valid image URL (https://…)'),
+  image_url: z.string().refine(isValidImageReference, 'Upload a valid product image.'),
   price: z.number().min(0, 'Price must be zero or more'),
   cost_price: z.number().min(0, 'Cost must be zero or more'),
   tax_rate: z.number().min(0, 'Tax must be zero or more').max(100, 'Tax cannot exceed 100%'),
@@ -182,7 +181,6 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
 
   const variantsArray = useFieldArray({ control, name: 'variants' })
   const modifiersArray = useFieldArray({ control, name: 'modifiers' })
-  const imageUrl = watch('image_url')
   const productName = watch('name')
 
   useEffect(() => {
@@ -264,22 +262,21 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                     {...register('description')}
                   />
                 </FormField>
-                <FormField
-                  label="Image URL"
-                  error={errors.image_url?.message}
-                  className="sm:col-span-2 lg:col-span-3"
-                  hint="Paste a hosted image link. Leave empty to use a coloured initial."
-                >
-                  <div className="flex items-center gap-3">
-                    <ProductThumb name={productName || '?'} src={imageUrl || null} size="lg" />
-                    <Input
-                      placeholder="https://…"
-                      invalid={Boolean(errors.image_url)}
-                      className="flex-1"
-                      {...register('image_url')}
+                <Controller
+                  control={control}
+                  name="image_url"
+                  render={({ field }) => (
+                    <ImageUploadField
+                      label="Product image"
+                      folder="products"
+                      previewName={productName}
+                      value={field.value}
+                      onChange={field.onChange}
+                      error={errors.image_url?.message}
+                      className="sm:col-span-2 lg:col-span-3"
                     />
-                  </div>
-                </FormField>
+                  )}
+                />
               </div>
 
               <div className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">

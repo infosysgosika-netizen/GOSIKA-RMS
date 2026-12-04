@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type Resolver } from 'react-hook-form'
+import { Controller, useForm, type Resolver } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, Switch } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
+import { ImageUploadField } from '@/components/media/ImageUploadField'
+import { isValidImageReference } from '@/modules/media/validation'
 import type { StaffMember } from '@/types'
 import { branchesApi } from '@/modules/branches/api'
 import { rolesApi, staffApi } from '../api'
@@ -15,6 +17,7 @@ const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().min(1, 'Email is required').email('Enter a valid email'),
   phone: z.string().optional().default(''),
+  avatar_url: z.string().refine(isValidImageReference, 'Upload a valid staff image.').optional().default(''),
   roles: z.array(z.string()).min(1, 'Select at least one role'),
   branches: z.array(z.number()).min(1, 'Select at least one branch'),
   is_active: z.boolean().default(true),
@@ -31,6 +34,7 @@ function toValues(staff: StaffMember | null): StaffUpdateValues {
     name: staff?.name ?? '',
     email: staff?.email ?? '',
     phone: staff?.phone ?? '',
+    avatar_url: staff?.avatar_url ?? '',
     roles: staff?.roles ?? [],
     branches: (staff?.branches ?? []).map((b) => b.id),
     is_active: staff?.is_active ?? true,
@@ -84,6 +88,21 @@ export function StaffEditDialog({ open, onOpenChange, staff }: Props) {
             <FormField label="Full name" required error={form.formState.errors.name?.message}><Input {...form.register('name')} invalid={!!form.formState.errors.name} /></FormField>
             <FormField label="Email" required error={form.formState.errors.email?.message}><Input type="email" {...form.register('email')} invalid={!!form.formState.errors.email} /></FormField>
             <FormField label="Phone" error={form.formState.errors.phone?.message}><Input {...form.register('phone')} /></FormField>
+            <Controller
+              control={form.control}
+              name="avatar_url"
+              render={({ field }) => (
+                <ImageUploadField
+                  label="Staff avatar"
+                  folder="avatars"
+                  previewName={form.watch('name')}
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  error={form.formState.errors.avatar_url?.message}
+                  className="sm:col-span-2"
+                />
+              )}
+            />
           </div>
           <FormField label="Roles" required error={form.formState.errors.roles?.message as string | undefined}>
             <div className="grid gap-2 rounded-lg border border-line bg-[#FBFCFA] p-3 sm:grid-cols-2">

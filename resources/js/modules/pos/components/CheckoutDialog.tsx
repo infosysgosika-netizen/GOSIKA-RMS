@@ -207,18 +207,27 @@ export function CheckoutDialog({
                 {(order.items ?? []).length ? (
                   (order.items ?? []).map((item) => (
                     <div key={item.id} className="flex items-start justify-between gap-3 text-[12px]">
-                      <div className="min-w-0">
-                        <p className="font-medium text-ink">
-                          {item.quantity} × {item.product_name}
-                        </p>
-                        {item.variant_name ? (
-                          <p className="text-[11px] text-muted">{item.variant_name}</p>
+                      <div className="flex min-w-0 items-start gap-2">
+                        {item.image_url ? (
+                          <img
+                            src={item.image_url}
+                            alt={item.product_name}
+                            className="h-9 w-9 shrink-0 rounded-md object-cover"
+                          />
                         ) : null}
-                        {item.modifiers.length ? (
-                          <p className="text-[11px] text-muted">
-                            {item.modifiers.map((modifier) => modifier.name).join(', ')}
+                        <div className="min-w-0">
+                          <p className="font-medium text-ink">
+                            {item.quantity} × {item.product_name}
                           </p>
-                        ) : null}
+                          {item.variant_name ? (
+                            <p className="text-[11px] text-muted">{item.variant_name}</p>
+                          ) : null}
+                          {item.modifiers.length ? (
+                            <p className="text-[11px] text-muted">
+                              {item.modifiers.map((modifier) => modifier.name).join(', ')}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
                       <span className="shrink-0 font-medium tabular-nums text-ink">
                         {formatCurrency(item.total, currency)}

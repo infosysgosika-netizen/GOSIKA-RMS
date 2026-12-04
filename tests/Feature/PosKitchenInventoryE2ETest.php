@@ -27,6 +27,18 @@ class PosKitchenInventoryE2ETest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
+    public function test_seeded_products_use_existing_local_photos(): void
+    {
+        $products = Product::query()->withoutGlobalScope('tenant')->get();
+
+        $this->assertCount(19, $products);
+
+        foreach ($products as $product) {
+            $this->assertStringStartsWith('/images/product-photos/', $product->image_path);
+            $this->assertFileExists(public_path($product->image_path));
+        }
+    }
+
     public function test_end_to_end_pos_kitchen_checkout_stock_deduction_and_reporting_workflow(): void
     {
         $owner = User::query()->where('email', 'owner@spicegarden.test')->firstOrFail();
@@ -89,7 +101,10 @@ class PosKitchenInventoryE2ETest extends TestCase
             ->assertJsonPath('data.status', 'pending');
 
         // 3. Kitchen transitions
-        $this->withHeader('X-Branch-Id', (string) $branchId)->postJson("/api/v1/kitchen/orders/{$orderId}/accept")->assertOk();
+        $this->withHeader('X-Branch-Id', (string) $branchId)
+            ->postJson("/api/v1/kitchen/orders/{$orderId}/accept")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.image_url', '/images/product-photos/chicken-momo.jpg');
         $this->withHeader('X-Branch-Id', (string) $branchId)->postJson("/api/v1/kitchen/orders/{$orderId}/start")->assertOk();
         $this->withHeader('X-Branch-Id', (string) $branchId)->postJson("/api/v1/kitchen/orders/{$orderId}/ready")->assertOk();
 
@@ -108,6 +123,7 @@ class PosKitchenInventoryE2ETest extends TestCase
         $checkout->assertOk()
             ->assertJsonPath('data.order.status', 'completed')
             ->assertJsonPath('data.order.payment_status', 'paid')
+            ->assertJsonPath('data.order.items.0.image_url', '/images/product-photos/chicken-momo.jpg')
             ->assertJsonStructure(['data' => ['order', 'payment', 'receipt']]);
         $this->assertDatabaseHas('customers', [
             'tenant_id' => $owner->tenant_id,
@@ -117,6 +133,12 @@ class PosKitchenInventoryE2ETest extends TestCase
             'event_key' => "order:{$orderId}:receipt",
             'recipient' => 'receipt.guest@example.test',
         ]);
+
+        $dashboard = $this->withHeader('X-Branch-Id', (string) $branchId)
+            ->getJson('/api/v1/dashboard')
+            ->assertOk();
+        $bestSeller = collect($dashboard->json('data.best_sellers'))->firstWhere('id', $momo->id);
+        $this->assertSame('/images/product-photos/chicken-momo.jpg', $bestSeller['image_url'] ?? null);
 
         // Table should be released
         $this->assertSame('available', $table->refresh()->status);

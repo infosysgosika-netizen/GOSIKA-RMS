@@ -53,7 +53,7 @@ GOSIKA RMS is a multi-tenant, commercial-grade Restaurant Management SaaS platfo
    Open **http://127.0.0.1:8000** in your browser. Both the React SPA (`/login`, `/platform/*`, `/app/*`, `/pos`, `/kitchen`, `/menu/*`, `/track/*`) and the versioned REST API (`/api/v1/*`) are served from port `8000`.
 
    Platform administrators can change the global logo from **Platform → Settings → Company**. The uploaded PNG, JPEG, or WebP logo (up to 2 MB) is used across the app and as the browser favicon; the supplied GOSIKA logo is used until a custom one is uploaded.
-   Transactional email jobs use the configured Laravel queue. For local development, run `php artisan queue:work --tries=3` in a separate terminal. Configure SMTP under **Platform → Settings → Email**; the saved password is encrypted and never returned to the browser.
+   Transactional email jobs use the configured Laravel queue. For local development, run `php artisan queue:work --tries=3` in a separate terminal. Configure SMTP under **Platform → Settings → Email**; the saved password is encrypted and never returned to the browser. With `MAIL_MAILER=log`, password-reset messages are recorded in `storage/logs/laravel.log` for local testing.
 
 3. **HMR Dev Mode (Optional)**
    Run in two terminals:

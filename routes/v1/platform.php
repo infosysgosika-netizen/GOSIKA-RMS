@@ -17,6 +17,7 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
     Route::get('/restaurants', [PlatformRestaurantController::class, 'index']);
     Route::post('/restaurants', [PlatformRestaurantController::class, 'store']);
     Route::get('/restaurants/{id}', [PlatformRestaurantController::class, 'show']);
+    Route::post('/restaurants/{id}/uploads', [PlatformRestaurantController::class, 'uploadLogo']);
     Route::patch('/restaurants/{id}', [PlatformRestaurantController::class, 'update']);
     Route::post('/restaurants/{id}/approve', [PlatformRestaurantController::class, 'approve']);
     Route::post('/restaurants/{id}/suspend', [PlatformRestaurantController::class, 'suspend']);

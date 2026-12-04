@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type Resolver } from 'react-hook-form'
+import { Controller, useForm, type Resolver } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Bell, CreditCard, QrCode, Receipt, Save } from 'lucide-react'
 import { toast } from 'sonner'
@@ -9,13 +9,15 @@ import { Button, ErrorState, FormField, Input, PageHeader, Select, Switch, Tabs,
 import { useAuthStore } from '@/stores/auth-store'
 import { PERMISSIONS } from '@/lib/permissions'
 import { normalizeApiError } from '@/lib/api/client'
+import { ImageUploadField } from '@/components/media/ImageUploadField'
+import { isValidImageReference } from '@/modules/media/validation'
 import { settingsApi } from '../api'
 import type { NotificationSettings, QrSettings, ReceiptSettings, RestaurantSettings, SettingsResponse, TaxSettings } from '../types'
 import { SettingsSection } from '../components/SettingsSection'
 
 const restaurantSchema = z.object({
   name: z.string().min(1, 'Restaurant name is required'),
-  logo_url: z.string().url('Enter a valid URL').or(z.literal('')).optional().default(''),
+  logo_url: z.string().refine(isValidImageReference, 'Upload a valid restaurant logo.').optional().default(''),
   phone: z.string().optional().default(''),
   email: z.string().email('Enter a valid email').or(z.literal('')).optional().default(''),
   address: z.string().optional().default(''),
@@ -123,7 +125,21 @@ export default function SettingsPage() {
             <SettingsSection title="Restaurant profile" description="Basic information used across receipts, reports, and customer-facing pages." footer={canManage ? <Button type="submit" loading={mutation.isPending}><Save className="h-4 w-4" /> Save profile</Button> : undefined}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label="Restaurant name" required error={restaurantForm.formState.errors.name?.message}><Input {...restaurantForm.register('name')} disabled={!canManage} invalid={!!restaurantForm.formState.errors.name} /></FormField>
-                <FormField label="Logo URL" error={restaurantForm.formState.errors.logo_url?.message}><Input {...restaurantForm.register('logo_url')} disabled={!canManage} placeholder="https://..." /></FormField>
+                <Controller
+                  control={restaurantForm.control}
+                  name="logo_url"
+                  render={({ field }) => (
+                    <ImageUploadField
+                      label="Restaurant logo"
+                      folder="logos"
+                      previewName={restaurantForm.watch('name')}
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      error={restaurantForm.formState.errors.logo_url?.message}
+                      disabled={!canManage}
+                    />
+                  )}
+                />
                 <FormField label="Phone" error={restaurantForm.formState.errors.phone?.message}><Input {...restaurantForm.register('phone')} disabled={!canManage} /></FormField>
                 <FormField label="Email" error={restaurantForm.formState.errors.email?.message}><Input type="email" {...restaurantForm.register('email')} disabled={!canManage} invalid={!!restaurantForm.formState.errors.email} /></FormField>
                 <FormField label="Currency" required error={restaurantForm.formState.errors.currency?.message}><Input {...restaurantForm.register('currency')} disabled={!canManage} /></FormField>

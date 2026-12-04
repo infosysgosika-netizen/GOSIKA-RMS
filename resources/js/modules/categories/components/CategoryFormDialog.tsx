@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { ImageUploadField } from '@/components/media/ImageUploadField'
 import {
   Button,
   Dialog,
@@ -21,14 +22,12 @@ import { normalizeApiError } from '@/lib/api/client'
 import type { Category } from '@/types'
 import { categoryApi, categoryKeys } from '@/modules/categories/api'
 import type { CategoryPayload } from '@/modules/categories/types'
-import { CategoryThumb } from '@/modules/categories/components/CategoryThumb'
+import { isValidImageReference } from '@/modules/media/validation'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Category name is required'),
   description: z.string(),
-  image_url: z
-    .string()
-    .refine((value) => !value || /^https?:\/\/.+/i.test(value), 'Enter a valid image URL (https://…)'),
+  image_url: z.string().refine(isValidImageReference, 'Upload a valid category image.'),
   sort_order: z.number().int('Use a whole number').min(0, 'Must be zero or more'),
   is_active: z.boolean(),
 })
@@ -74,7 +73,6 @@ export function CategoryFormDialog({ open, onOpenChange, category }: CategoryFor
     defaultValues: DEFAULT_VALUES,
   })
 
-  const imageUrl = watch('image_url')
   const name = watch('name')
 
   useEffect(() => {
@@ -121,21 +119,20 @@ export function CategoryFormDialog({ open, onOpenChange, category }: CategoryFor
             <Textarea rows={2} placeholder="Optional short description…" {...register('description')} />
           </FormField>
 
-          <FormField
-            label="Image URL"
-            error={errors.image_url?.message}
-            hint="Leave empty to use a coloured initial."
-          >
-            <div className="flex items-center gap-3">
-              <CategoryThumb name={name || '?'} src={imageUrl || null} size="lg" />
-              <Input
-                placeholder="https://…"
-                invalid={Boolean(errors.image_url)}
-                className="flex-1"
-                {...register('image_url')}
+          <Controller
+            control={control}
+            name="image_url"
+            render={({ field }) => (
+              <ImageUploadField
+                label="Category image"
+                folder="categories"
+                previewName={name}
+                value={field.value}
+                onChange={field.onChange}
+                error={errors.image_url?.message}
               />
-            </div>
-          </FormField>
+            )}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Sort order" error={errors.sort_order?.message} hint="Lower numbers appear first">

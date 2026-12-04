@@ -10,7 +10,13 @@ describe('Kitchen Display normalization', () => {
           order_number: 'ORD-10',
           status: 'pending',
           type: 'dine_in',
-          items: [{ id: 1, product_name: 'Chicken Momo', quantity: 2, station: 'kitchen' }],
+          items: [{
+            id: 1,
+            product_name: 'Chicken Momo',
+            image_url: '/images/product-photos/chicken-momo.jpg',
+            quantity: 2,
+            station: 'kitchen',
+          }],
           created_at: '2026-12-02T10:00:00Z',
         },
       ],
@@ -38,6 +44,7 @@ describe('Kitchen Display normalization', () => {
     })
 
     expect(data.columns.new).toHaveLength(1)
+    expect(data.columns.new[0].items[0].image_url).toBe('/images/product-photos/chicken-momo.jpg')
     expect(data.columns.preparing).toHaveLength(1)
     expect(data.columns.ready).toHaveLength(1)
     expect(data.averagePrepMinutes).toBe(14.5)

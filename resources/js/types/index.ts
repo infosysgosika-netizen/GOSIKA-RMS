@@ -279,6 +279,7 @@ export interface OrderItem {
   id: number
   product_id: number | null
   product_name: string
+  image_url?: string | null
   variant_name: string | null
   quantity: number
   unit_price: number
@@ -386,7 +387,7 @@ export interface SalesPoint {
 export interface DashboardData {
   summary: DashboardSummary
   sales_overview: SalesPoint[]
-  best_sellers: Array<{ id: number; name: string; quantity: number; revenue: number }>
+  best_sellers: Array<{ id: number; name: string; image_url?: string | null; quantity: number; revenue: number }>
   recent_orders: Order[]
   recent_activities: Array<{ id: number; description: string; user_name: string; created_at: string }>
 }

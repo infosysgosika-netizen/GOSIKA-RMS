@@ -29,12 +29,20 @@ describe('Public QR menu & tracking normalization', () => {
       customer_name: 'Priya',
       restaurant: { name: 'Spice Garden' },
       branch: { name: 'Thamel' },
-      items: [{ id: 1, product_name: 'Chicken Momo', quantity: 2, unit_price: 320, total: 640 }],
+      items: [{
+        id: 1,
+        product_name: 'Chicken Momo',
+        image_url: '/images/product-photos/chicken-momo.jpg',
+        quantity: 2,
+        unit_price: 320,
+        total: 640,
+      }],
     })
 
     expect(tracking.orderNumber).toBe('ORD-2026-001')
     expect(tracking.status).toBe('preparing')
     expect(tracking.customerName).toBe('Priya')
     expect(tracking.items).toHaveLength(1)
+    expect(tracking.items[0].image_url).toBe('/images/product-photos/chicken-momo.jpg')
   })
 })

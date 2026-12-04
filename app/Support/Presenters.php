@@ -21,6 +21,38 @@ use App\Models\RestaurantTable;
  */
 class Presenters
 {
+    public static function mediaUrl(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, '/')) {
+            return $path;
+        }
+
+        return asset('storage/'.ltrim($path, '/'));
+    }
+
+    public static function normalizeMediaPath(?string $urlOrPath): ?string
+    {
+        if (! $urlOrPath) {
+            return null;
+        }
+
+        $trimmed = trim($urlOrPath);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $storagePos = strpos($trimmed, '/storage/');
+        if ($storagePos !== false) {
+            return ltrim(substr($trimmed, $storagePos + strlen('/storage/')), '/');
+        }
+
+        return $trimmed;
+    }
+
     public static function category(Category $category): array
     {
         return [
@@ -28,7 +60,7 @@ class Presenters
             'name' => $category->name,
             'slug' => $category->slug,
             'description' => $category->description,
-            'image_url' => $category->image_path ? asset('storage/'.$category->image_path) : null,
+            'image_url' => self::mediaUrl($category->image_path),
             'sort_order' => (int) $category->sort_order,
             'is_active' => (bool) $category->is_active,
             'products_count' => isset($category->products_count) ? (int) $category->products_count : null,
@@ -47,7 +79,7 @@ class Presenters
             'sku' => $product->sku,
             'barcode' => $product->barcode,
             'description' => $product->description,
-            'image_url' => $product->image_path ? (str_starts_with($product->image_path, 'http') ? $product->image_path : asset('storage/'.$product->image_path)) : null,
+            'image_url' => self::mediaUrl($product->image_path),
             'price' => (float) $product->price,
             'cost_price' => (float) $product->cost_price,
             'tax_rate' => (float) $product->tax_rate,
@@ -111,7 +143,10 @@ class Presenters
         $order->loadMissing('branch:id,name', 'table:id,number,name', 'customer:id,name,phone', 'waiter:id,name');
 
         if ($detailed) {
-            $order->loadMissing('items.modifiers', 'payments', 'statusHistory.user:id,name');
+            $order->loadMissing('items.modifiers', 'items.product', 'payments', 'statusHistory.user:id,name');
+        }
+        if ($order->relationLoaded('items')) {
+            $order->loadMissing('items.product');
         }
 
         $payload = [
@@ -149,6 +184,7 @@ class Presenters
                     'id' => $item->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product_name,
+                    'image_url' => $item->product ? self::mediaUrl($item->product->image_path) : null,
                     'variant_name' => $item->variant_name,
                     'quantity' => (float) $item->quantity,
                     'unit_price' => (float) $item->unit_price,
