@@ -47,7 +47,7 @@ export function OrderSuccess({
           className="pointer-events-none absolute inset-0 opacity-20"
           style={{
             backgroundImage:
-              'radial-gradient(ellipse at 15% 0%, #5EFF00 0%, transparent 45%), radial-gradient(ellipse at 90% 100%, #E87532 0%, transparent 45%)',
+              'radial-gradient(ellipse at 15% 0%, #FFD21A 0%, transparent 45%), radial-gradient(ellipse at 90% 100%, #F97316 0%, transparent 45%)',
           }}
         />
         <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-lime text-forest-950 shadow-[0_0_0_8px_rgba(94,255,0,0.12)]">

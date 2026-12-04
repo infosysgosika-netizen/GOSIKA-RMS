@@ -28,7 +28,7 @@ export interface DonutDatum {
   color?: string
 }
 
-const PIE_COLORS = ['#173D32', '#E87532', '#5EFF00', '#2563EB', '#B7791F', '#7C3AED', '#C0392B']
+const PIE_COLORS = ['#C91D24', '#F97316', '#FFD21A', '#2563EB', '#B7791F', '#7C3AED', '#C0392B']
 
 const gridProps = {
   strokeDasharray: '3 3',
@@ -55,7 +55,7 @@ interface ChartProps {
 export function AreaTrendChart({
   data,
   height = 280,
-  color = '#173D32',
+  color = '#C91D24',
   currency = true,
   valueLabel = 'Revenue',
 }: ChartProps) {
@@ -101,7 +101,7 @@ export function AreaTrendChart({
 export function LineTrendChart({
   data,
   height = 260,
-  color = '#173D32',
+  color = '#C91D24',
   currency = false,
   valueLabel = 'Total',
 }: ChartProps) {
@@ -140,7 +140,7 @@ export function LineTrendChart({
 export function BarTrendChart({
   data,
   height = 260,
-  color = '#E87532',
+  color = '#F97316',
   currency = true,
   valueLabel = 'Revenue',
 }: ChartProps) {

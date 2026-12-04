@@ -51,12 +51,12 @@ export function SalesOverviewChart({ data = [], currency = 'NPR' }: Props) {
             <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
               <defs>
                 <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#173D32" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#173D32" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#C91D24" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="#C91D24" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="ordersFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#E87532" stopOpacity={0.18} />
-                  <stop offset="95%" stopColor="#E87532" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#F97316" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#F97316" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="#E4E6DD" strokeDasharray="4 4" vertical={false} />
@@ -65,8 +65,8 @@ export function SalesOverviewChart({ data = [], currency = 'NPR' }: Props) {
               <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 12, fill: '#6B7280' }} axisLine={false} tickLine={false} />
               <Tooltip content={<ChartTooltip currency={currency} />} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Area yAxisId="sales" type="monotone" dataKey="sales" name="Sales" stroke="#173D32" fill="url(#salesFill)" strokeWidth={2.5} />
-              <Area yAxisId="orders" type="monotone" dataKey="orders" name="Orders" stroke="#E87532" fill="url(#ordersFill)" strokeWidth={2} />
+              <Area yAxisId="sales" type="monotone" dataKey="sales" name="Sales" stroke="#C91D24" fill="url(#salesFill)" strokeWidth={2.5} />
+              <Area yAxisId="orders" type="monotone" dataKey="orders" name="Orders" stroke="#F97316" fill="url(#ordersFill)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         )}

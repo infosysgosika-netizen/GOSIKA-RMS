@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Logo } from '@/components/brand/Logo'
 import { formatCurrency, formatDateTime, titleCase } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import type { CheckoutResponse, PosReceipt } from '@/modules/pos/types'
@@ -75,7 +76,9 @@ function ReceiptBody({
   return (
     <div className="mx-auto max-w-[360px] font-mono text-[11px] leading-relaxed text-ink">
       <div className="text-center">
-        <p className="text-[15px] font-bold tracking-[0.18em]">GOSIKA</p>
+        <div className="flex justify-center">
+          <Logo size="sm" />
+        </div>
         <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-muted">
           Restaurant Operating System
         </p>

@@ -10,12 +10,19 @@ use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class PlatformSettingsController extends Controller
 {
     public function show(): JsonResponse
     {
         return ApiResponse::success($this->grouped());
+    }
+
+    private function isManagedLogoPath(mixed $path): bool
+    {
+        return is_string($path) && str_starts_with($path, 'platform/branding/');
     }
 
     public function update(Request $request): JsonResponse
@@ -40,9 +47,55 @@ class PlatformSettingsController extends Controller
         return ApiResponse::success($this->grouped(), 'Platform settings saved.');
     }
 
+    public function uploadLogo(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $disk = Storage::disk('public');
+        $existing = PlatformSetting::query()->where('key', 'brand_logo')->first();
+        $oldPath = is_array($existing?->value) ? ($existing->value['path'] ?? null) : null;
+        $path = $disk->putFile('platform/branding', $validated['logo']);
+
+        if (! is_string($path)) {
+            throw new RuntimeException('Could not store the platform logo.');
+        }
+
+        PlatformSetting::query()->updateOrCreate(
+            ['key' => 'brand_logo'],
+            ['group' => 'company', 'value' => ['path' => $path]],
+        );
+
+        if ($this->isManagedLogoPath($oldPath) && $oldPath !== $path) {
+            $disk->delete($oldPath);
+        }
+
+        AuditLogger::log('platform_branding.logo_updated', 'Updated platform logo', null, [], $request);
+
+        return ApiResponse::success(['logo_url' => $disk->url($path)], 'Platform logo updated.');
+    }
+
+    public function deleteLogo(Request $request): JsonResponse
+    {
+        $setting = PlatformSetting::query()->where('key', 'brand_logo')->first();
+        $path = is_array($setting?->value) ? ($setting->value['path'] ?? null) : null;
+
+        if ($this->isManagedLogoPath($path)) {
+            Storage::disk('public')->delete($path);
+        }
+
+        $setting?->delete();
+        AuditLogger::log('platform_branding.logo_removed', 'Removed platform logo', null, [], $request);
+
+        return ApiResponse::success(['logo_url' => null], 'Platform logo removed.');
+    }
+
     private function grouped(): array
     {
         $rows = PlatformSetting::query()->get()->keyBy('key');
+        $logoSetting = $rows->get('brand_logo')?->value;
+        $logoPath = is_array($logoSetting) ? ($logoSetting['path'] ?? null) : null;
 
         $defaults = [
             'company' => [
@@ -54,6 +107,7 @@ class PlatformSettingsController extends Controller
                 'address' => 'Kathmandu, Nepal',
                 'city' => 'Kathmandu',
                 'country' => 'Nepal',
+                'logo_url' => is_string($logoPath) ? Storage::disk('public')->url($logoPath) : null,
             ],
             'subscription_defaults' => [
                 'trial_days' => (int) ($rows->get('default_trial_days')?->value ?? 14),
@@ -97,6 +151,10 @@ class PlatformSettingsController extends Controller
                 $defaults[$group] = array_merge($defaults[$group], $stored);
             }
         }
+
+        $defaults['company']['logo_url'] = is_string($logoPath)
+            ? Storage::disk('public')->url($logoPath)
+            : null;
 
         return $defaults;
     }

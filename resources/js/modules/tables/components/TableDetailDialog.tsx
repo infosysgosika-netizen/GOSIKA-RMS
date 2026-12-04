@@ -126,8 +126,8 @@ export function TableDetailDialog({
       h1 { font-size: 26px; margin: 10px 0 4px; letter-spacing: -.02em; }
       .area { font-size: 13px; color: #78837C; margin: 0 0 24px; }
       .qr-box { border: 1px dashed #CBD5CF; border-radius: 12px; padding: 22px; margin-bottom: 22px; }
-      .qr-box svg { width: 72px; height: 72px; color: #173D32; }
-      .url { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 11px; word-break: break-all; background: #F7F7F3; border-radius: 8px; padding: 12px; color: #173D32; }
+      .qr-box svg { width: 72px; height: 72px; color: #C91D24; }
+      .url { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 11px; word-break: break-all; background: #FFF1EE; border-radius: 8px; padding: 12px; color: #C91D24; }
       .note { margin-top: 18px; font-size: 11px; line-height: 1.6; color: #78837C; }
       @page { margin: 14mm; }
     </style>

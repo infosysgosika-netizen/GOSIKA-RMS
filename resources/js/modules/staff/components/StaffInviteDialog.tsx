@@ -106,7 +106,7 @@ export function StaffInviteDialog({ open, onOpenChange }: Props) {
               <div className="grid gap-2 rounded-lg border border-line bg-[#FBFCFA] p-3 sm:grid-cols-2">
                 {(rolesQuery.data ?? []).map((role) => (
                   <label key={role.id} className="flex items-center gap-2 text-sm text-ink">
-                    <input type="checkbox" className="h-4 w-4 accent-[#173D32]" checked={form.watch('roles').includes(role.slug)} onChange={() => toggleArrayValue('roles', role.slug)} />
+                    <input type="checkbox" className="h-4 w-4 accent-[#C91D24]" checked={form.watch('roles').includes(role.slug)} onChange={() => toggleArrayValue('roles', role.slug)} />
                     <span>{role.name}</span>
                   </label>
                 ))}
@@ -118,7 +118,7 @@ export function StaffInviteDialog({ open, onOpenChange }: Props) {
               <div className="grid gap-2 rounded-lg border border-line bg-[#FBFCFA] p-3 sm:grid-cols-2">
                 {(branchesQuery.data?.data ?? []).map((branch) => (
                   <label key={branch.id} className="flex items-center gap-2 text-sm text-ink">
-                    <input type="checkbox" className="h-4 w-4 accent-[#173D32]" checked={form.watch('branches').includes(branch.id)} onChange={() => toggleArrayValue('branches', branch.id)} />
+                    <input type="checkbox" className="h-4 w-4 accent-[#C91D24]" checked={form.watch('branches').includes(branch.id)} onChange={() => toggleArrayValue('branches', branch.id)} />
                     <span>{branch.name}</span>
                   </label>
                 ))}

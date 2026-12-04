@@ -18,11 +18,11 @@ const VARIANTS: Record<BadgeVariant, string> = {
   warning: 'bg-[#FCF3E3] text-[#966213] ring-[#F0DCB8]',
   danger: 'bg-[#FBEAE8] text-[#B03A2E] ring-[#EFC9C4]',
   info: 'bg-[#EAF1FB] text-[#2563EB] ring-[#CFE0F7]',
-  forest: 'bg-soft text-forest ring-[#D3E7DC]',
+  forest: 'bg-soft text-forest ring-[#FFD1C2]',
   accent: 'bg-accent-50 text-accent-600 ring-[#F6D8C4]',
   outline: 'bg-transparent text-muted ring-line',
-  lime: 'bg-lime-soft text-[#2C7A00] ring-[#C9F0AE]',
-  soft: 'bg-soft text-forest ring-[#D3E7DC]',
+  lime: 'bg-lime-soft text-[#7C5200] ring-[#F5DB72]',
+  soft: 'bg-soft text-forest ring-[#FFD1C2]',
 }
 
 export function Badge({

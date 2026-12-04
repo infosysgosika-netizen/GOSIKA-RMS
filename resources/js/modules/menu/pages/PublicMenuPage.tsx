@@ -193,7 +193,7 @@ export default function PublicMenuPage() {
           className="pointer-events-none absolute inset-0 opacity-20"
           style={{
             backgroundImage:
-              'radial-gradient(circle at 10% 10%, #5EFF00 0%, transparent 45%), radial-gradient(circle at 90% 90%, #E87532 0%, transparent 45%)',
+              'radial-gradient(circle at 10% 10%, #FFD21A 0%, transparent 45%), radial-gradient(circle at 90% 90%, #F97316 0%, transparent 45%)',
           }}
         />
         <div className="relative flex items-start gap-3.5">

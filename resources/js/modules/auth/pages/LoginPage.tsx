@@ -58,7 +58,7 @@ export default function LoginPage() {
           className="pointer-events-none absolute inset-0 opacity-[0.14]"
           style={{
             backgroundImage:
-              'radial-gradient(ellipse at 20% 10%, #5EFF00 0%, transparent 45%), radial-gradient(ellipse at 90% 80%, #E87532 0%, transparent 40%)',
+              'radial-gradient(ellipse at 20% 10%, #FFD21A 0%, transparent 45%), radial-gradient(ellipse at 90% 80%, #F97316 0%, transparent 40%)',
           }}
         />
         <div
@@ -186,7 +186,7 @@ export default function LoginPage() {
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
                   <input
                     type="checkbox"
-                    className="h-3.5 w-3.5 rounded border-line accent-[#173D32]"
+                    className="h-3.5 w-3.5 rounded border-line accent-[#C91D24]"
                     {...register('remember')}
                   />
                   Keep me signed in

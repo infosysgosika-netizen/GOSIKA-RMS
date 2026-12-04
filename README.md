@@ -14,7 +14,7 @@ GOSIKA RMS is a multi-tenant, commercial-grade Restaurant Management SaaS platfo
 ├── config/         # Laravel configuration
 ├── database/       # Migrations, factories, seeders, SQLite database
 ├── docs/           # API Contract, Database Schema, Deployment Guide, Progress Tracker
-├── public/         # Public assets & compiled Vite build (public/build/)
+├── public/         # Public assets & committed production Vite build (public/build/)
 ├── resources/
 │   ├── js/         # React + TypeScript SPA (Super Admin, Restaurant Portal, POS, KDS, QR Menu)
 │   └── views/      # Blade SPA entry point (spa.blade.php)
@@ -45,11 +45,14 @@ GOSIKA RMS is a multi-tenant, commercial-grade Restaurant Management SaaS platfo
    npm run build
    php artisan serve --host=127.0.0.1 --port=8000
    ```
+   The production build in `public/build/` is committed with its manifest so deployments that pull from Git receive the JavaScript and CSS assets referenced by Laravel. Whenever frontend code changes, run `npm run build` and commit the updated `public/build/` directory with those changes.
    Or run the combined command:
    ```bash
    npm run serve
    ```
    Open **http://127.0.0.1:8000** in your browser. Both the React SPA (`/login`, `/platform/*`, `/app/*`, `/pos`, `/kitchen`, `/menu/*`, `/track/*`) and the versioned REST API (`/api/v1/*`) are served from port `8000`.
+
+   Platform administrators can change the global logo from **Platform → Settings → Company**. The uploaded PNG, JPEG, or WebP logo (up to 2 MB) is used across the app and as the browser favicon; the supplied GOSIKA logo is used until a custom one is uploaded.
 
 3. **HMR Dev Mode (Optional)**
    Run in two terminals:

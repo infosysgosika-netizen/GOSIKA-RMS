@@ -155,7 +155,7 @@ export default function RolesPage() {
                           </div>
                           {canManage ? (
                             <label className="inline-flex items-center gap-2 text-xs text-muted">
-                              <input type="checkbox" className="h-4 w-4 accent-[#173D32]" checked={allChecked} onChange={(e) => toggleGroup(group, e.target.checked)} disabled={selectedRole.is_system && !canManage} />
+                              <input type="checkbox" className="h-4 w-4 accent-[#C91D24]" checked={allChecked} onChange={(e) => toggleGroup(group, e.target.checked)} disabled={selectedRole.is_system && !canManage} />
                               All
                             </label>
                           ) : null}
@@ -165,7 +165,7 @@ export default function RolesPage() {
                             <label key={permission.key} className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-canvas">
                               <input
                                 type="checkbox"
-                                className="mt-0.5 h-4 w-4 accent-[#173D32]"
+                                className="mt-0.5 h-4 w-4 accent-[#C91D24]"
                                 checked={draftPermissions.includes(permission.key)}
                                 onChange={() => togglePermission(permission.key)}
                                 disabled={!canManage}

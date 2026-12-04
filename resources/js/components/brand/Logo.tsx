@@ -1,4 +1,12 @@
 import { cn } from '@/lib/utils'
+import { useQuery } from '@tanstack/react-query'
+import { getData } from '@/lib/api/client'
+
+const DEFAULT_LOGO_URL = '/images/gosika-logo.png'
+
+interface PublicBranding {
+  logo_url: string | null
+}
 
 export function Logo({
   variant = 'default',
@@ -14,20 +22,18 @@ export function Logo({
   const markSize = { sm: 'h-8 w-8', md: 'h-9 w-9', lg: 'h-11 w-11' }[size]
   const textSize = { sm: 'text-[15px]', md: 'text-[17px]', lg: 'text-xl' }[size]
   const isLight = variant === 'light'
+  const { data: branding } = useQuery({
+    queryKey: ['public', 'branding'],
+    queryFn: () => getData<PublicBranding>('/public/branding'),
+  })
 
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <svg className={cn('shrink-0', markSize)} viewBox="0 0 40 40" fill="none" aria-hidden>
-        <rect width="40" height="40" rx="11" fill={isLight ? '#F7F7F3' : '#173D32'} />
-        <path
-          d="M27 14.6A9.5 9.5 0 1 0 29.5 23H21"
-          stroke={isLight ? '#173D32' : '#E8F2ED'}
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          fill="none"
-        />
-        <circle cx="30.5" cy="11" r="2.6" fill="#E87532" />
-      </svg>
+      <img
+        className={cn('shrink-0 object-contain', markSize)}
+        src={branding?.logo_url || DEFAULT_LOGO_URL}
+        alt="GOSIKA logo"
+      />
       {variant !== 'mark' ? (
         <span className="flex flex-col leading-none">
           <span className={cn('font-bold tracking-[-0.02em]', textSize, isLight ? 'text-white' : 'text-forest')}>

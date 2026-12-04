@@ -12,7 +12,7 @@
 
 ---
 
-## Environment Configuration (`backend/.env`)
+## Environment Configuration (`.env`)
 
 ```dotenv
 APP_NAME="GOSIKA RMS"
@@ -40,21 +40,22 @@ PAYMENT_WEBHOOK_SECRET=STRONG_HMAC_SECRET
 ## Build & Release Steps
 
 ```bash
-# 1. Install PHP & Node dependencies
-composer --working-dir=backend install --no-dev --optimize-autoloader
-npm --prefix frontend ci
+# 1. Install PHP & Node dependencies from the repository root
+composer install --no-dev --optimize-autoloader
+npm ci
 
-# 2. Build frontend & sync assets into Laravel public/
+# 2. Build frontend assets into public/build/
 npm run build
 
 # 3. Migrate & optimize Laravel
-cd backend
 php artisan migrate --force
 php artisan storage:link
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
+
+`public/build/manifest.json` and every asset it references must be deployed together. This repository commits the generated production build for Git-based/cPanel deployments; after frontend changes, run `npm run build` and commit the updated `public/build/` directory with the source changes. Do not deploy a new manifest without its referenced JavaScript and CSS files.
 
 ---
 

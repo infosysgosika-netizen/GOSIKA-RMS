@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Building2, CreditCard, Mail, Save, ShieldCheck } from 'lucide-react'
+import { Bell, Building2, CreditCard, Mail, Save, ShieldCheck, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Button,
@@ -25,6 +25,8 @@ import {
 import { normalizeApiError } from '@/lib/api/client'
 import { platformApi } from '../api'
 import type { PlatformSettings } from '../types'
+
+const DEFAULT_LOGO_URL = '/images/gosika-logo.png'
 
 const DEFAULT_SETTINGS: PlatformSettings = {
   company: {
@@ -105,6 +107,32 @@ export default function PlatformSettingsPage() {
     onError: (error) => toast.error(normalizeApiError(error).message),
   })
 
+  const logoMutation = useMutation({
+    mutationFn: platformApi.uploadLogo,
+    onSuccess: (branding) => {
+      queryClient.setQueryData(['public', 'branding'], branding)
+      queryClient.setQueryData<PlatformSettings>(['platform', 'settings'], (current) =>
+        current ? { ...current, company: { ...current.company, logo_url: branding.logo_url } } : current,
+      )
+      setForm((current) => ({ ...current, company: { ...current.company, logo_url: branding.logo_url } }))
+      toast.success('Company logo updated')
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const removeLogoMutation = useMutation({
+    mutationFn: platformApi.deleteLogo,
+    onSuccess: (branding) => {
+      queryClient.setQueryData(['public', 'branding'], branding)
+      queryClient.setQueryData<PlatformSettings>(['platform', 'settings'], (current) =>
+        current ? { ...current, company: { ...current.company, logo_url: null } } : current,
+      )
+      setForm((current) => ({ ...current, company: { ...current.company, logo_url: null } }))
+      toast.success('Company logo reset to the default')
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
   if (query.isLoading) {
     return (
       <div className="page-container space-y-6">
@@ -163,9 +191,43 @@ export default function PlatformSettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Company profile</CardTitle>
-              <CardDescription>Displayed on subscription invoices and platform communications.</CardDescription>
+              <CardDescription>Displayed across the platform, on subscription invoices, and in platform communications.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-4 rounded-xl border border-line bg-[#FAFBF8] p-4 sm:col-span-2 sm:flex-row sm:items-center">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-line bg-surface p-2">
+                  <img
+                    src={form.company.logo_url || DEFAULT_LOGO_URL}
+                    alt="Company logo preview"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+                <div className="flex-1 space-y-2">
+                  <FormField label="Company logo" hint="Upload a PNG, JPEG, or WebP image up to 2 MB. This logo appears throughout the app.">
+                    <Input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={logoMutation.isPending || removeLogoMutation.isPending}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0]
+                        if (file) logoMutation.mutate(file)
+                        event.currentTarget.value = ''
+                      }}
+                    />
+                  </FormField>
+                </div>
+                {form.company.logo_url ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => removeLogoMutation.mutate()}
+                    loading={removeLogoMutation.isPending}
+                    disabled={logoMutation.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" /> Reset logo
+                  </Button>
+                ) : null}
+              </div>
               <FormField label="Brand name">
                 <Input
                   value={form.company.name}

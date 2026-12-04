@@ -26,10 +26,10 @@ export const URGENCY_STYLES: Record<
   { border: string; timer: string; glow: string; dot: string; label: string }
 > = {
   fresh: {
-    border: 'border-l-[#5EFF00]',
+    border: 'border-l-[#FFD21A]',
     timer: 'text-[#8CFFB0]',
     glow: 'shadow-[0_0_0_1px_rgba(94,255,0,0.08)]',
-    dot: 'bg-[#5EFF00]',
+    dot: 'bg-[#FFD21A]',
     label: 'Fresh',
   },
   aging: {

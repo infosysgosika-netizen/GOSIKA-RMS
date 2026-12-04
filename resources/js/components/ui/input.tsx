@@ -78,7 +78,7 @@ export function Checkbox({
     <label className={cn('inline-flex cursor-pointer items-center gap-2.5 text-sm text-ink', className)}>
       <input
         type="checkbox"
-        className="h-4 w-4 rounded border-line text-forest accent-[#173D32] focus:ring-forest/30"
+        className="h-4 w-4 rounded border-line text-forest accent-[#C91D24] focus:ring-forest/30"
         {...props}
       />
       {label ? <span>{label}</span> : null}

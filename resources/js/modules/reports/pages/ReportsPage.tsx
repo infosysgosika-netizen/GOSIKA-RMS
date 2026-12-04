@@ -214,7 +214,7 @@ export default function ReportsPage() {
                       <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#78837C' }} />
                       <YAxis tick={{ fontSize: 12, fill: '#78837C' }} />
                       <Tooltip />
-                      <Bar dataKey="value" fill="#173D32" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="value" fill="#C91D24" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

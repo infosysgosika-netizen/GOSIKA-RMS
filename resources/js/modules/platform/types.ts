@@ -330,11 +330,16 @@ export interface CompanySettings {
   name: string
   legal_name?: string
   email: string
+  logo_url?: string | null
   phone?: string
   website?: string
   address?: string
   city?: string
   country?: string
+}
+
+export interface PlatformBranding {
+  logo_url: string | null
 }
 
 export interface SubscriptionDefaultsSettings {

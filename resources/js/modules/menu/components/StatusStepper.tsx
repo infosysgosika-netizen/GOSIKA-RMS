@@ -94,7 +94,7 @@ export function StatusStepper({
               className={cn(
                 'relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold',
                 isComplete && 'border-[#3E8C68] bg-[#3E8C68] text-white',
-                isCurrent && 'border-[#173D32] bg-[#173D32] text-white ring-4 ring-[#173D32]/10',
+                isCurrent && 'border-[#C91D24] bg-[#C91D24] text-white ring-4 ring-[#C91D24]/10',
                 !isComplete && !isCurrent && 'border-[#DDD4C4] bg-[#F7F2E7] text-[#B0A797]',
               )}
             >

@@ -8,13 +8,13 @@
   :root {
     --sidebar-width: 264px;
     --topbar-height: 64px;
-    --rms-canvas: 247 247 243;
+    --rms-canvas: 249 247 245;
     --rms-surface: 255 255 255;
-    --rms-inset: 250 251 248;
-    --rms-ink: 32 43 38;
-    --rms-muted: 120 131 124;
-    --rms-line: 227 232 228;
-    --rms-soft: 232 242 237;
+    --rms-inset: 250 247 245;
+    --rms-ink: 37 34 32;
+    --rms-muted: 123 113 110;
+    --rms-line: 233 227 224;
+    --rms-soft: 255 241 238;
     --rms-danger: 192 57 43;
     --rms-warning: 183 121 31;
     --rms-success: 23 114 69;
@@ -23,13 +23,13 @@
   }
 
   :root.dark {
-    --rms-canvas: 17 24 21;
-    --rms-surface: 27 36 32;
-    --rms-inset: 35 46 40;
-    --rms-ink: 235 242 237;
-    --rms-muted: 163 177 169;
-    --rms-line: 57 70 63;
-    --rms-soft: 38 62 49;
+    --rms-canvas: 25 22 22;
+    --rms-surface: 34 30 30;
+    --rms-inset: 43 37 36;
+    --rms-ink: 246 240 237;
+    --rms-muted: 183 170 165;
+    --rms-line: 73 60 57;
+    --rms-soft: 77 35 32;
     --rms-danger: 248 113 113;
     --rms-warning: 245 190 95;
     --rms-success: 74 190 127;
@@ -52,13 +52,13 @@
   }
 
   ::selection {
-    background: #cdebd9;
-    color: #102a24;
+    background: #ffe0c2;
+    color: #4a1115;
   }
 
   :root.dark ::selection {
-    background: #315a43;
-    color: #f1f7f2;
+    background: #7c2d12;
+    color: #fff7ed;
   }
 
   :focus-visible {
@@ -144,7 +144,7 @@
 
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #cbd5cf transparent;
+    scrollbar-color: #d7ccc8 transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -153,7 +153,7 @@
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: #cbd5cf;
+    background: #d7ccc8;
     border-radius: 999px;
   }
 
@@ -170,13 +170,13 @@
 :root.dark [class~="text-forest"],
 :root.dark [class~="text-forest-500"],
 :root.dark [class~="text-forest-600"] {
-  color: #a3c2b4;
+  color: #ffb38a;
 }
 
 /* Recharts polish */
 .recharts-cartesian-axis-tick-value {
   font-size: 11px;
-  fill: #78837c;
+  fill: #7b716e;
 }
 
 :root.dark .recharts-cartesian-axis-tick-value {
@@ -185,8 +185,8 @@
 
 .recharts-default-tooltip {
   border-radius: 10px !important;
-  border: 1px solid #e3e8e4 !important;
-  box-shadow: 0 8px 24px -12px rgba(16, 42, 36, 0.25) !important;
+  border: 1px solid #e9e3e0 !important;
+  box-shadow: 0 8px 24px -12px rgba(74, 17, 21, 0.22) !important;
   font-size: 12px !important;
 }
 
@@ -197,7 +197,7 @@
 }
 
 .recharts-tooltip-label {
-  color: #202b26 !important;
+  color: #252220 !important;
   font-weight: 600 !important;
   margin-bottom: 4px !important;
 }

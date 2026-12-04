@@ -77,7 +77,7 @@ export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarPr
                               : 'bg-soft text-forest'
                             : dark
                               ? 'text-white/65 hover:bg-white/5 hover:text-white'
-                              : 'text-[#52605A] hover:bg-[#F6F8F5] hover:text-forest',
+                              : 'text-muted hover:bg-canvas hover:text-forest',
                         )
                       }
                     >

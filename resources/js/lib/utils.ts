@@ -179,7 +179,7 @@ export function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function initialsColor(seed: string): string {
-  const palette = ['#173D32', '#E87532', '#2563EB', '#7C3AED', '#B7791F', '#177245', '#C0392B']
+  const palette = ['#C91D24', '#F97316', '#2563EB', '#7C3AED', '#B7791F', '#177245', '#C0392B']
   let hash = 0
   for (let i = 0; i < seed.length; i += 1) hash = seed.charCodeAt(i) + ((hash << 5) - hash)
   return palette[Math.abs(hash) % palette.length]

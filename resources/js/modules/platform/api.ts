@@ -17,6 +17,7 @@ import type {
   PaymentSummary,
   PlanPayload,
   PlatformAnalytics,
+  PlatformBranding,
   PlatformDashboard,
   PlatformRestaurant,
   PlatformSettings,
@@ -97,6 +98,12 @@ export const platformApi = {
   getSettings: () => getData<PlatformSettings>('/platform/settings'),
   updateSettings: (payload: PlatformSettings) =>
     putData<PlatformSettings>('/platform/settings', payload),
+  uploadLogo: (file: File) => {
+    const body = new FormData()
+    body.append('logo', file)
+    return postData<PlatformBranding>('/platform/settings/logo', body)
+  },
+  deleteLogo: () => deleteData<PlatformBranding>('/platform/settings/logo'),
 
   /* Audit logs */
   listAuditLogs: (params?: Params) => getPaginated<AuditLog>('/platform/audit-logs', params),

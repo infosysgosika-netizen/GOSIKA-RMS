@@ -179,7 +179,7 @@ export default function SettingsPage() {
                       <label key={option} className="flex items-center gap-2 text-sm capitalize text-ink">
                         <input
                           type="checkbox"
-                          className="h-4 w-4 accent-[#173D32]"
+                          className="h-4 w-4 accent-[#C91D24]"
                           checked={checked}
                           disabled={!canManage}
                           onChange={() => {

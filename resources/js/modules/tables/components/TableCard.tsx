@@ -23,7 +23,7 @@ export const TABLE_STATUS_META: Record<
     surface: 'bg-[#FFF9F4]',
     dot: 'bg-accent',
     text: 'text-accent-600',
-    ring: 'ring-[#F6D8C4]',
+    ring: 'ring-[#FED7AA]',
   },
   reserved: {
     label: 'Reserved',
