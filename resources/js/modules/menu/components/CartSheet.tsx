@@ -428,8 +428,9 @@ export function CartSheet({
               })}
             </div>
             <p className="mt-2 text-[10px] leading-relaxed text-[#A1988B]">
-              This is a preference only. Payment is collected and verified by restaurant staff,
-              and your order stays unpaid until then.
+              {paymentMethod === 'esewa'
+                ? 'You will be redirected to eSewa. The order remains unpaid until the restaurant account confirms payment.'
+                : 'This is a payment preference only. Payment is collected by restaurant staff, and your order remains unpaid until then.'}
             </p>
           </section>
 

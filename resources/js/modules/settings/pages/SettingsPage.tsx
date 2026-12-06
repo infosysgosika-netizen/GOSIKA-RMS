@@ -14,6 +14,7 @@ import { isValidImageReference } from '@/modules/media/validation'
 import { settingsApi } from '../api'
 import type { NotificationSettings, QrSettings, ReceiptSettings, RestaurantSettings, SettingsResponse, TaxSettings } from '../types'
 import { SettingsSection } from '../components/SettingsSection'
+import { EsewaGatewaySettings } from '@/components/payments/EsewaGatewaySettings'
 
 const restaurantSchema = z.object({
   name: z.string().min(1, 'Restaurant name is required'),
@@ -117,6 +118,7 @@ export default function SettingsPage() {
           <TabsTrigger value="receipt"><Receipt className="h-4 w-4" /> Receipt</TabsTrigger>
           <TabsTrigger value="tax"><CreditCard className="h-4 w-4" /> Tax & charges</TabsTrigger>
           <TabsTrigger value="qr"><QrCode className="h-4 w-4" /> QR ordering</TabsTrigger>
+          <TabsTrigger value="payments"><CreditCard className="h-4 w-4" /> Payment methods</TabsTrigger>
           <TabsTrigger value="notifications"><Bell className="h-4 w-4" /> Notifications</TabsTrigger>
         </TabsList>
 
@@ -212,6 +214,10 @@ export default function SettingsPage() {
               </FormField>
             </SettingsSection>
           </form>
+        </TabsContent>
+
+        <TabsContent value="payments">
+          <EsewaGatewaySettings endpoint="/settings/payment-gateways/esewa" editable={canManage} />
         </TabsContent>
 
         <TabsContent value="notifications">

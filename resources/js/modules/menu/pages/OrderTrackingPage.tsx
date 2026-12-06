@@ -1,14 +1,21 @@
-import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Clock3, Phone, RefreshCw, UtensilsCrossed } from 'lucide-react'
 import { Button, ErrorState, Skeleton } from '@/components/ui'
-import { normalizeApiError } from '@/lib/api/client'
+import { normalizeApiError, postData } from '@/lib/api/client'
+import { submitEpayForm } from '@/lib/esewa'
 import { formatCurrency } from '@/lib/utils'
-import { fetchOrderTracking, publicMenuKeys } from '../api'
+import { fetchEsewaPaymentStatus, fetchOrderTracking, publicMenuKeys } from '../api'
 import { isTerminalStatus, StatusStepper, trackingStatusLabel } from '../components/StatusStepper'
 
 export default function OrderTrackingPage() {
   const { trackingToken = '' } = useParams<{ trackingToken: string }>()
+  const [searchParams] = useSearchParams()
+  const queryClient = useQueryClient()
+  const transactionUuid = searchParams.get('transaction')
+  const transactionFlow = searchParams.get('flow')
+  const paymentResult = searchParams.get('payment')
 
   const query = useQuery({
     queryKey: publicMenuKeys.tracking(trackingToken),
@@ -19,6 +26,48 @@ export default function OrderTrackingPage() {
       return status && isTerminalStatus(status) ? false : 8_000
     },
   })
+  const paymentQuery = useQuery({
+    queryKey: ['esewa-payment-status', transactionUuid],
+    queryFn: () => fetchEsewaPaymentStatus(transactionUuid ?? ''),
+    enabled: Boolean(transactionUuid),
+    refetchInterval: (q) =>
+      ['success', 'failed', 'canceled', 'reversed'].includes(q.state.data?.status ?? '')
+        ? false
+        : 5_000,
+  })
+  const retryPayment = useMutation({
+    mutationFn: async () => {
+      const response = await postData<{
+        payment: {
+          flow: 'epay' | 'intent'
+          form_url?: string
+          fields?: Record<string, string>
+          deeplink?: string
+        }
+      }>(`/public/payments/esewa/${encodeURIComponent(transactionUuid ?? '')}/retry`)
+      return response.payment
+    },
+    onSuccess: (payment) => {
+      if (payment.flow === 'epay' && payment.form_url && payment.fields) {
+        submitEpayForm(payment.form_url, payment.fields)
+      } else if (payment.flow === 'intent' && payment.deeplink) {
+        window.location.assign(payment.deeplink)
+      }
+    },
+  })
+  const cancelPayment = useMutation({
+    mutationFn: () =>
+      postData<{ status: string }>(
+        `/public/payments/esewa/${encodeURIComponent(transactionUuid ?? '')}/cancel`,
+      ),
+    onSuccess: () => void paymentQuery.refetch(),
+  })
+
+  useEffect(() => {
+    if (paymentQuery.data?.status === 'success') {
+      void queryClient.invalidateQueries({ queryKey: publicMenuKeys.tracking(trackingToken) })
+    }
+  }, [paymentQuery.data?.status, queryClient, trackingToken])
 
   if (query.isLoading) {
     return (
@@ -97,6 +146,45 @@ export default function OrderTrackingPage() {
       </header>
 
       <div className="-mt-5 space-y-4 px-4">
+        {paymentResult === 'failed' || paymentQuery.data?.status === 'failed' || paymentQuery.data?.status === 'canceled' ? (
+          <div className="rounded-xl border border-[#E6C48D] bg-[#FCF3E3] px-4 py-3 text-sm text-[#8A5A10]">
+            <p>eSewa payment was not completed. Your order remains unpaid.</p>
+            {transactionUuid ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                loading={retryPayment.isPending}
+                onClick={() => retryPayment.mutate()}
+              >
+                Retry eSewa payment
+              </Button>
+            ) : null}
+            {retryPayment.isError ? <p className="mt-2">{normalizeApiError(retryPayment.error).message}</p> : null}
+          </div>
+        ) : paymentQuery.data?.status === 'success' || paymentResult === 'success' ? (
+          <div className="rounded-xl border border-[#B9DEC5] bg-[#E7F5EC] px-4 py-3 text-sm font-medium text-[#177245]">
+            eSewa payment verified. Your order is confirmed.
+          </div>
+        ) : transactionUuid ? (
+          <div className="rounded-xl border border-[#E8E0D2] bg-white px-4 py-3 text-sm text-[#6B746E]">
+            Waiting for eSewa payment verification…
+            {transactionFlow === 'intent' && paymentQuery.data?.status === 'pending' ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="ml-3"
+                loading={cancelPayment.isPending}
+                onClick={() => cancelPayment.mutate()}
+              >
+                Cancel payment
+              </Button>
+            ) : null}
+            {cancelPayment.isError ? <p className="mt-2 text-[#B03A2E]">{normalizeApiError(cancelPayment.error).message}</p> : null}
+          </div>
+        ) : null}
         <div className="rounded-2xl border border-[#E8E0D2] bg-white p-5 shadow-card">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#24352C]">Order progress</h2>

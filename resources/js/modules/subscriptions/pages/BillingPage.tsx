@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Building2, Check, CreditCard, Download, ReceiptText, Users } from 'lucide-react'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, ErrorState, PageHeader, StatCard, StatusBadge, type Column } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth-store'
+import { toast } from 'sonner'
+import { normalizeApiError } from '@/lib/api/client'
+import { submitEpayForm } from '@/lib/esewa'
 import { PERMISSIONS } from '@/lib/permissions'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { SubscriptionPlan } from '@/types'
@@ -22,6 +25,17 @@ export default function BillingPage() {
   const currency = useAuthStore((s) => s.user?.tenant?.currency ?? 'NPR')
   const [changeOpen, setChangeOpen] = useState(false)
   const query = useQuery({ queryKey: ['billing'], queryFn: billingApi.get })
+  const payInvoice = useMutation({
+    mutationFn: billingApi.payInvoice,
+    onSuccess: (result) => {
+      if (!result.payment) {
+        toast.error('Online payment is not available for this invoice.')
+        return
+      }
+      submitEpayForm(result.payment.form_url, result.payment.fields)
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
 
   const data = query.data
   const subscription = data?.subscription
@@ -51,11 +65,20 @@ export default function BillingPage() {
       key: 'actions',
       header: '',
       align: 'right',
-      cell: (row) => row.download_url ? (
-        <a href={row.download_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-forest hover:underline">
-          <Download className="h-4 w-4" /> Download
-        </a>
-      ) : <span className="text-xs text-muted">—</span>,
+      cell: (row) => (
+        <div className="flex items-center justify-end gap-3">
+          {row.download_url ? (
+            <a href={row.download_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-forest hover:underline">
+              <Download className="h-4 w-4" /> Download
+            </a>
+          ) : null}
+          {row.status !== 'paid' ? (
+            <Button size="sm" variant="outline" loading={payInvoice.isPending} onClick={() => payInvoice.mutate(Number(row.id))}>
+              <CreditCard className="h-3.5 w-3.5" /> Pay now
+            </Button>
+          ) : null}
+        </div>
+      ),
     },
   ]
 

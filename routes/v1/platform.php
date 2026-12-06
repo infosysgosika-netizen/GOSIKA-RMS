@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Platform\PlatformRestaurantController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSubscriptionController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSupportController;
+use App\Http\Controllers\Api\V1\EsewaGatewayConfigurationController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group(function () {
@@ -37,6 +38,10 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
     Route::get('/payments', [PlatformPaymentController::class, 'index']);
     Route::post('/payments/{id}/verify', [PlatformPaymentController::class, 'verify']);
     Route::post('/payments/{id}/refund', [PlatformPaymentController::class, 'refund']);
+    Route::get('/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'showPlatform']);
+    Route::put('/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'updatePlatform']);
+    Route::post('/payment-gateways/esewa/reveal', [EsewaGatewayConfigurationController::class, 'revealPlatform']);
+    Route::post('/payment-gateways/esewa/test', [EsewaGatewayConfigurationController::class, 'testPlatform']);
 
     Route::get('/analytics', [PlatformAnalyticsController::class, 'index']);
 

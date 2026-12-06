@@ -7,6 +7,8 @@ import {
   ReceiptText,
   UserRound,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import {
   Dialog,
   DialogContent,
@@ -17,7 +19,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Logo } from '@/components/brand/Logo'
 import { formatCurrency, formatDateTime, titleCase } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import type { CheckoutResponse, PosReceipt } from '@/modules/pos/types'
@@ -47,8 +48,39 @@ function ReceiptBody({
   cashierName: string
 }) {
   const orderNumber = receipt?.order_number ?? order.order_number
-  const branchName = receipt?.branch_name ?? order.branch?.name ?? 'GOSIKA RMS'
+  const branchName = receipt?.branch_name ?? order.branch?.name ?? 'Restaurant'
   const issuedAt = receipt?.issued_at ?? order.updated_at ?? order.created_at
+  const restaurantName = receipt?.restaurant ?? branchName
+  const trackingUrl =
+    receipt?.tracking_url ||
+    (receipt?.tracking_token ? `${window.location.origin}/track/${receipt.tracking_token}` : '')
+  const [trackingQrUrl, setTrackingQrUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    setTrackingQrUrl(null)
+
+    if (!trackingUrl) return () => {
+      active = false
+    }
+
+    QRCode.toDataURL(trackingUrl, {
+      errorCorrectionLevel: 'H',
+      margin: 2,
+      width: 192,
+    })
+      .then((dataUrl) => {
+        if (active) setTrackingQrUrl(dataUrl)
+      })
+      .catch(() => {
+        if (active) setTrackingQrUrl(null)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [trackingUrl])
+
   const items =
     order.items && order.items.length
       ? order.items.map((item) => ({
@@ -76,11 +108,15 @@ function ReceiptBody({
   return (
     <div className="mx-auto max-w-[360px] font-mono text-[11px] leading-relaxed text-ink">
       <div className="text-center">
-        <div className="flex justify-center">
-          <Logo size="sm" />
-        </div>
-        <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-muted">
-          Restaurant Operating System
+        {receipt?.show_logo !== false && receipt?.logo_url ? (
+          <img
+            src={receipt.logo_url}
+            alt={`${restaurantName} logo`}
+            className="mx-auto h-12 w-12 rounded object-contain"
+          />
+        ) : null}
+        <p className="mt-1 text-[13px] font-bold">
+          {receipt?.receipt_header || restaurantName}
         </p>
         <p className="mt-2 flex items-center justify-center gap-1 text-[11px] font-semibold">
           <MapPin className="h-3 w-3" /> {branchName}
@@ -193,13 +229,13 @@ function ReceiptBody({
         </>
       ) : null}
 
-      {receipt?.qr_url || receipt?.tracking_url || receipt?.tracking_token ? (
+      {trackingUrl || receipt?.qr_url ? (
         <>
           <div className="my-3 border-t border-dashed border-line" />
           <div className="flex flex-col items-center gap-1.5 text-center">
-            {receipt?.qr_url ? (
+            {trackingQrUrl || receipt?.qr_url ? (
               <img
-                src={receipt.qr_url}
+                src={trackingQrUrl || receipt?.qr_url || ''}
                 alt="Order tracking QR code"
                 className="h-24 w-24 rounded bg-white object-contain p-1"
               />
@@ -225,9 +261,8 @@ function ReceiptBody({
 
       <div className="my-3 border-t border-dashed border-line" />
       <p className="text-center text-[10px] font-semibold uppercase tracking-[0.16em]">
-        Thank you · Please visit again
+        {receipt?.receipt_footer || 'Thank you · Please visit again'}
       </p>
-      <p className="mt-1 text-center text-[9px] text-muted">Powered by GOSIKA RMS</p>
     </div>
   )
 }

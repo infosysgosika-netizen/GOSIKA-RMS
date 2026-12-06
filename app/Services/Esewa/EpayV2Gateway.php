@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Esewa;
+
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+
+class EpayV2Gateway
+{
+    private const SIGNED_FIELDS = ['total_amount', 'transaction_uuid', 'product_code'];
+
+    public function formUrl(string $environment): string
+    {
+        return $environment === 'production'
+            ? 'https://epay.esewa.com.np/api/epay/main/v2/form'
+            : 'https://rc-epay.esewa.com.np/api/epay/main/v2/form';
+    }
+
+    public function requestFields(
+        string $productCode,
+        string $secretKey,
+        string $transactionUuid,
+        string $amount,
+        string $successUrl,
+        string $failureUrl,
+    ): array {
+        if (! preg_match('/^[A-Za-z0-9-]+$/', $transactionUuid)) {
+            throw ValidationException::withMessages(['transaction_uuid' => ['Use letters, numbers, and hyphens only.']]);
+        }
+
+        $fields = [
+            'amount' => $amount,
+            'tax_amount' => '0',
+            'total_amount' => $amount,
+            'transaction_uuid' => $transactionUuid,
+            'product_code' => $productCode,
+            'product_service_charge' => '0',
+            'product_delivery_charge' => '0',
+            'success_url' => $successUrl,
+            'failure_url' => $failureUrl,
+            'signed_field_names' => implode(',', self::SIGNED_FIELDS),
+        ];
+        $fields['signature'] = $this->sign($fields, $secretKey, self::SIGNED_FIELDS);
+
+        return $fields;
+    }
+
+    public function decodeAndVerifyResponse(string $encodedResponse, string $secretKey): array
+    {
+        $decoded = base64_decode($encodedResponse, true);
+        $response = is_string($decoded) ? json_decode($decoded, true) : null;
+
+        if (! is_array($response) || ! is_string($response['signed_field_names'] ?? null)) {
+            throw new RuntimeException('Invalid eSewa ePay response payload.');
+        }
+
+        $signedFields = explode(',', $response['signed_field_names']);
+        $allowedFields = ['transaction_code', 'status', 'total_amount', 'transaction_uuid', 'product_code', 'signed_field_names'];
+        if (count($signedFields) !== count(array_unique($signedFields))
+            || array_diff($signedFields, $allowedFields)
+            || ! in_array('transaction_uuid', $signedFields, true)
+            || ! in_array('product_code', $signedFields, true)
+            || ! in_array('total_amount', $signedFields, true)
+            || ! is_string($response['signature'] ?? null)) {
+            throw new RuntimeException('Invalid eSewa ePay signed fields.');
+        }
+
+        $expected = $this->sign($response, $secretKey, $signedFields);
+        if (! hash_equals($expected, $response['signature'])) {
+            throw new RuntimeException('Invalid eSewa ePay response signature.');
+        }
+
+        return $response;
+    }
+
+    public function checkStatus(
+        string $environment,
+        string $productCode,
+        string $transactionUuid,
+        string $totalAmount,
+    ): array {
+        $url = $environment === 'production'
+            ? 'https://esewa.com.np/api/epay/transaction/status/'
+            : 'https://rc.esewa.com.np/api/epay/transaction/status/';
+        $response = $this->http()->get($url, [
+            'product_code' => $productCode,
+            'total_amount' => $totalAmount,
+            'transaction_uuid' => $transactionUuid,
+        ])->throw()->json();
+
+        if (! is_array($response)
+            || ($response['product_code'] ?? null) !== $productCode
+            || (string) ($response['transaction_uuid'] ?? '') !== $transactionUuid
+            || ! $this->sameAmount($response['total_amount'] ?? null, $totalAmount)
+            || ! in_array($response['status'] ?? null, [
+                'COMPLETE', 'PENDING', 'FULL_REFUND', 'PARTIAL_REFUND',
+                'AMBIGUOUS', 'NOT_FOUND', 'CANCELED',
+            ], true)) {
+            throw new RuntimeException('Unexpected eSewa ePay status response.');
+        }
+
+        return $response;
+    }
+
+    public function probe(string $environment, string $productCode): void
+    {
+        $url = $environment === 'production'
+            ? 'https://esewa.com.np/api/epay/transaction/status/'
+            : 'https://rc.esewa.com.np/api/epay/transaction/status/';
+        $response = $this->http()->get($url, [
+            'product_code' => $productCode,
+            'total_amount' => '1.00',
+            'transaction_uuid' => 'CONNECTIVITY-PROBE',
+        ]);
+        if ($response->serverError()) {
+            throw new RuntimeException('eSewa status endpoint returned a server error.');
+        }
+    }
+
+    public function sameAmount(mixed $actual, string $expected): bool
+    {
+        if (! is_numeric(str_replace(',', '', (string) $actual))) {
+            return false;
+        }
+
+        return number_format((float) str_replace(',', '', (string) $actual), 2, '.', '')
+            === number_format((float) $expected, 2, '.', '');
+    }
+
+    public function sign(array $values, string $secret, array $fields): string
+    {
+        $parts = [];
+        foreach ($fields as $field) {
+            if (! array_key_exists($field, $values) || ! is_scalar($values[$field])) {
+                throw new RuntimeException("Missing eSewa signed field: {$field}");
+            }
+            $parts[] = $field.'='.$values[$field];
+        }
+
+        return base64_encode(hash_hmac('sha256', implode(',', $parts), $secret, true));
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::acceptJson()->connectTimeout(5)->timeout(15);
+    }
+}

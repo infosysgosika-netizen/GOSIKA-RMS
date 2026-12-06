@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Restaurant\BillingController;
 use App\Http\Controllers\Api\V1\Restaurant\BranchController;
 use App\Http\Controllers\Api\V1\Restaurant\DashboardController;
+use App\Http\Controllers\Api\V1\EsewaGatewayConfigurationController;
 use App\Http\Controllers\Api\V1\Restaurant\RoleController;
 use App\Http\Controllers\Api\V1\Restaurant\SettingsController;
 use App\Http\Controllers\Api\V1\Restaurant\StaffController;
@@ -28,6 +29,11 @@ Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->middleware('pe
 
 Route::get('/settings', [SettingsController::class, 'show'])->middleware('permission:settings.view');
 Route::put('/settings', [SettingsController::class, 'update'])->middleware('permission:settings.manage');
+Route::get('/settings/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'showRestaurant'])->middleware('permission:settings.view');
+Route::put('/settings/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'updateRestaurant'])->middleware('permission:settings.manage');
+Route::post('/settings/payment-gateways/esewa/reveal', [EsewaGatewayConfigurationController::class, 'revealRestaurant'])->middleware('permission:settings.manage');
+Route::post('/settings/payment-gateways/esewa/test', [EsewaGatewayConfigurationController::class, 'testRestaurant'])->middleware('permission:settings.manage');
 
 Route::get('/billing', [BillingController::class, 'show'])->middleware('permission:subscription.view');
 Route::post('/billing/change-plan', [BillingController::class, 'changePlan'])->middleware('permission:subscription.manage');
+Route::post('/billing/invoices/{id}/pay', [BillingController::class, 'payInvoice'])->middleware('permission:subscription.manage');

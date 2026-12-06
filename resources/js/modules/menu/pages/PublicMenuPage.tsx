@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Clock3, MapPin, Phone, Search, ShoppingBag, Sparkles, UtensilsCrossed } from 'lucide-react'
 import { Button, ErrorState, Skeleton } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
+import { submitEpayForm } from '@/lib/esewa'
 import { cn, formatCurrency } from '@/lib/utils'
 import { fetchPublicMenu, publicMenuKeys, submitPublicOrder } from '../api'
 import type { CartDraft, CartItem, MenuProduct, PublicOrderResult } from '../types'
@@ -52,8 +53,28 @@ export default function PublicMenuPage() {
   })
 
   const placeOrder = useMutation({
-    mutationFn: (payload: CartCheckoutPayload) =>
-      submitPublicOrder({
+    mutationFn: (payload: CartCheckoutPayload) => {
+      const flows = menuQuery.data?.settings.esewaFlows ?? []
+      const userAgent = window.navigator.userAgent
+      const isFlutterWebView = /wv|Flutter/i.test(userAgent)
+      if (payload.paymentMethod === 'esewa' && isFlutterWebView) {
+        throw new Error('eSewa checkout is not supported inside this app WebView. Open the menu in your browser.')
+      }
+      const isMobileBrowser =
+        !isFlutterWebView &&
+        /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent) &&
+        window.navigator.maxTouchPoints > 0 &&
+        window.innerWidth <= 768
+      const paymentFlow =
+        isMobileBrowser && flows.includes('intent')
+          ? 'intent'
+          : flows.includes('epay')
+            ? 'epay'
+            : flows.includes('intent')
+              ? 'intent'
+              : undefined
+
+      return submitPublicOrder({
         restaurant: restaurantSlug,
         branch: branchSlug,
         table_token: menuQuery.data?.tableInvalid ? null : tableToken ?? null,
@@ -65,6 +86,7 @@ export default function PublicMenuPage() {
         },
         notes: payload.notes || null,
         payment_method: payload.paymentMethod,
+        ...(payload.paymentMethod === 'esewa' && paymentFlow ? { payment_flow: paymentFlow } : {}),
         items: cart.map((item) => ({
           product_id: item.productId,
           variant_id: item.variantId,
@@ -73,9 +95,18 @@ export default function PublicMenuPage() {
           modifiers: item.modifiers.map((m) => m.id),
           modifier_ids: item.modifiers.map((m) => m.id),
         })),
-      }),
+      })
+    },
     onSuccess: (result) => {
       setSubmitError(null)
+      if (result.payment?.flow === 'intent' && result.payment.deeplink) {
+        window.location.assign(result.payment.deeplink)
+        return
+      }
+      if (result.payment?.flow === 'epay' && result.payment.form_url && result.payment.fields) {
+        submitEpayForm(result.payment.form_url, result.payment.fields)
+        return
+      }
       setCart([])
       saveCart(storageKey, [])
       setCartOpen(false)

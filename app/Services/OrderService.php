@@ -17,6 +17,7 @@ use App\Models\RestaurantSetting;
 use App\Models\RestaurantTable;
 use App\Models\Shift;
 use App\Models\User;
+use App\Support\Presenters;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -270,17 +271,20 @@ class OrderService
             $this->recalculate($order);
 
             if ((float) $order->due_amount <= 0.009) {
-                $order->status = 'completed';
-                $order->completed_at = now();
+                $onlineQrOrder = $order->source === 'qr';
+                $order->status = $onlineQrOrder ? 'confirmed' : 'completed';
+                $order->completed_at = $onlineQrOrder ? null : now();
                 $order->save();
 
-                if ($order->table_id) {
+                if ($order->table_id && ! $onlineQrOrder) {
                     RestaurantTable::query()->withoutGlobalScope('tenant')->whereKey($order->table_id)->update(['status' => 'available']);
                 }
 
-                $this->updateCustomerStats($order);
-                $this->inventory->consumeOrder($order, $user);
-                $this->queueCustomerReceipt($order);
+                if (! $onlineQrOrder) {
+                    $this->updateCustomerStats($order);
+                    $this->inventory->consumeOrder($order, $user);
+                    $this->queueCustomerReceipt($order);
+                }
             }
 
             $this->recordStatus($order, $order->status, 'Payment recorded', $user);
@@ -353,12 +357,45 @@ class OrderService
 
     public function receipt(Order $order): array
     {
+        $tenant = $order->branch?->tenant;
+        $logoSetting = $tenant
+            ? RestaurantSetting::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereNull('branch_id')
+                ->where('key', 'logo_url')
+                ->first()
+            : null;
+        $logoValue = $logoSetting?->value;
+        if (is_array($logoValue)) {
+            $logoValue = data_get($logoValue, 'path', data_get($logoValue, 'url'));
+        }
+        $logoPath = is_string($logoValue) && $logoValue !== '' ? $logoValue : $tenant?->logo_path;
+
+        $receiptSettings = $tenant
+            ? RestaurantSetting::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereNull('branch_id')
+                ->whereIn('key', ['restaurant_name', 'header', 'footer', 'show_logo'])
+                ->get()
+                ->keyBy('key')
+            : collect();
+        $settingValue = fn (string $key, mixed $default = null) => $receiptSettings->get($key)?->value ?? $default;
+
         return [
             'number' => $order->number,
+            'order_number' => $order->number,
             'tracking_token' => $order->tracking_token,
+            'tracking_url' => $order->tracking_token ? url('/track/'.$order->tracking_token) : null,
+            'qr_url' => null,
+            'restaurant' => (string) $settingValue('restaurant_name', $tenant?->name ?? 'Restaurant'),
+            'logo_url' => Presenters::mediaUrl(is_string($logoPath) ? $logoPath : null),
+            'show_logo' => (bool) $settingValue('show_logo', true),
+            'receipt_header' => (string) $settingValue('header', $tenant?->name ?? 'Restaurant'),
+            'receipt_footer' => (string) $settingValue('footer', 'Thank you for dining with us.'),
             'issued_at' => $order->completed_at?->toIso8601String() ?? now()->toIso8601String(),
-            'restaurant' => $order->branch?->tenant?->name,
+            'branch_name' => $order->branch?->name,
             'branch' => $order->branch?->name,
+            'cashier_name' => $order->cashier?->name,
             'cashier' => $order->cashier?->name,
             'table' => $order->table?->number,
             'type' => $order->type,

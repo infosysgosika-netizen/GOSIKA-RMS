@@ -267,6 +267,7 @@ function normalizeSettings(
     numOrNull(read('prep_time_minutes')) ??
     numOrNull(read('estimated_ready_minutes')) ??
     numOrNull(read('average_prep_time'))
+  const esewaFlows = read('esewa_flows')
 
   return {
     currency,
@@ -283,6 +284,8 @@ function normalizeSettings(
     paymentMethods: normalizePaymentMethods(
       read('payment_methods') ?? read('payment_options') ?? read('payment_method'),
     ),
+    esewaFlows: (Array.isArray(esewaFlows) ? esewaFlows : [])
+      .filter((flow: unknown): flow is 'epay' | 'intent' => flow === 'epay' || flow === 'intent'),
     allowDineIn: bool(read('allow_dine_in') ?? read('dine_in_enabled')) ?? true,
     allowTakeaway: bool(read('allow_takeaway') ?? read('takeaway_enabled')) ?? true,
     allowDelivery: bool(read('allow_delivery') ?? read('delivery_enabled')) ?? false,
@@ -481,6 +484,23 @@ export async function submitPublicOrder(payload: PublicOrderPayload): Promise<Pu
       str(order.estimated_ready_at) ??
       str(root.estimated_time) ??
       null,
+    payment: (() => {
+      const payment = asRecord(root.payment)
+      const fields = asRecord(payment?.fields)
+      const flow = payment?.flow
+      if (!payment || (flow !== 'epay' && flow !== 'intent')) return undefined
+
+      return {
+        flow,
+        transaction_uuid: str(payment.transaction_uuid) ?? '',
+        form_url: str(payment.form_url) ?? undefined,
+        fields: fields
+          ? Object.fromEntries(Object.entries(fields).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+          : undefined,
+        deeplink: str(payment.deeplink) ?? undefined,
+        booking_id: str(payment.booking_id) ?? undefined,
+      }
+    })(),
   }
 }
 
@@ -573,4 +593,10 @@ export async function fetchOrderTracking(trackingToken: string): Promise<OrderTr
     `/public/orders/${encodeURIComponent(trackingToken)}/status`,
   )
   return normalizeOrderTracking(payload)
+}
+
+export async function fetchEsewaPaymentStatus(transactionUuid: string): Promise<{ status: string }> {
+  return getData<{ status: string }>(
+    `/public/payments/esewa/${encodeURIComponent(transactionUuid)}/status`,
+  )
 }

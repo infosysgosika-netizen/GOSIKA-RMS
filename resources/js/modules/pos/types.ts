@@ -128,6 +128,11 @@ export interface PosReceipt {
   issued_at?: string
   branch_name?: string
   cashier_name?: string
+  restaurant?: string
+  logo_url?: string | null
+  show_logo?: boolean
+  receipt_header?: string
+  receipt_footer?: string
   qr_url?: string | null
   tracking_token?: string | null
   tracking_url?: string | null

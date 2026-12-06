@@ -13,7 +13,7 @@ import { timeAgo } from '@/lib/utils'
 
 export function NotificationsMenu({ dark }: { dark?: boolean }) {
   const user = useAuthStore((s) => s.user)
-  const enabled = Boolean(user)
+  const enabled = Boolean(user && !user.is_platform_admin)
   const { data } = useQuery({
     queryKey: ['notifications', 'menu'],
     queryFn: () => notificationApi.list({ per_page: 6 }),

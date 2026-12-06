@@ -124,6 +124,18 @@ class PosKitchenInventoryE2ETest extends TestCase
             ->assertJsonPath('data.order.status', 'completed')
             ->assertJsonPath('data.order.payment_status', 'paid')
             ->assertJsonPath('data.order.items.0.image_url', '/images/product-photos/chicken-momo.jpg')
+            ->assertJsonStructure([
+                'data' => [
+                    'receipt' => [
+                        'order_number',
+                        'tracking_token',
+                        'tracking_url',
+                        'restaurant',
+                        'logo_url',
+                        'show_logo',
+                    ],
+                ],
+            ])
             ->assertJsonStructure(['data' => ['order', 'payment', 'receipt']]);
         $this->assertDatabaseHas('customers', [
             'tenant_id' => $owner->tenant_id,

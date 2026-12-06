@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Select } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
+import { submitEpayForm } from '@/lib/esewa'
 import { formatCurrency } from '@/lib/utils'
 import type { SubscriptionPlan } from '@/types'
 import { billingApi } from '../api'
@@ -28,7 +29,12 @@ export function ChangePlanDialog({ open, onOpenChange, plans, currentPlanId }: P
 
   const mutation = useMutation({
     mutationFn: () => billingApi.changePlan({ plan_id: Number(planId), billing_cycle: cycle }),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result.payment) {
+        toast.success(`Invoice ${result.invoice.invoice_number} created. Redirecting to eSewa.`)
+        submitEpayForm(result.payment.form_url, result.payment.fields)
+        return
+      }
       toast.success('Plan change requested')
       queryClient.invalidateQueries({ queryKey: ['billing'] })
       onOpenChange(false)

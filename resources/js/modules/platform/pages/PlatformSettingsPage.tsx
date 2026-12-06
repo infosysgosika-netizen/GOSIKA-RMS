@@ -23,6 +23,7 @@ import {
   TabsTrigger,
 } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
+import { EsewaGatewaySettings } from '@/components/payments/EsewaGatewaySettings'
 import { platformApi } from '../api'
 import type { PlatformSettings } from '../types'
 
@@ -469,6 +470,7 @@ export default function PlatformSettingsPage() {
         </TabsContent>
 
         <TabsContent value="payments">
+          <div className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Billing & payment gateway settings</CardTitle>
@@ -529,6 +531,8 @@ export default function PlatformSettingsPage() {
               </Button>
             </CardFooter>
           </Card>
+          <EsewaGatewaySettings endpoint="/platform/payment-gateways/esewa" />
+          </div>
         </TabsContent>
 
         <TabsContent value="email">

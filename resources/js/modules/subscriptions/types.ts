@@ -33,3 +33,19 @@ export interface ChangePlanPayload {
   plan_id: number
   billing_cycle: 'monthly' | 'annual'
 }
+
+export interface InvoicePaymentStart {
+  invoice: {
+    id: number
+    invoice_number: string
+    amount?: number
+    currency?: string
+    status?: string
+    proration_credit?: number
+  }
+  payment: {
+    form_url: string
+    fields: Record<string, string>
+    transaction_uuid: string
+  } | null
+}

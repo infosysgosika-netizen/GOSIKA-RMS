@@ -8,12 +8,14 @@ use App\Events\OrderUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\EsewaGatewayConfiguration;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\RestaurantSetting;
 use App\Models\RestaurantTable;
 use App\Models\Tenant;
 use App\Services\NotificationService;
+use App\Services\Esewa\EsewaPaymentService;
 use App\Services\OrderService;
 use App\Support\ApiResponse;
 use App\Support\Presenters;
@@ -25,6 +27,7 @@ class PublicMenuController extends Controller
     public function __construct(
         private readonly OrderService $orders,
         private readonly NotificationService $notifications,
+        private readonly EsewaPaymentService $esewaPayments,
     ) {
     }
 
@@ -110,6 +113,7 @@ class PublicMenuController extends Controller
             'type' => ['required', 'in:dine_in,takeaway,delivery'],
             'notes' => ['nullable', 'string', 'max:300'],
             'payment_method' => ['nullable', 'string', 'max:32'],
+            'payment_flow' => ['nullable', 'in:epay,intent'],
             'customer' => ['required', 'array'],
             'customer.name' => ['required', 'string', 'min:2', 'max:80'],
             'customer.phone' => ['nullable', 'string', 'max:24'],
@@ -142,6 +146,22 @@ class PublicMenuController extends Controller
             ]);
         }
 
+        $esewaConfiguration = null;
+        if (($validated['payment_method'] ?? null) === 'esewa') {
+            $esewaConfiguration = EsewaGatewayConfiguration::query()
+                ->where('owner_key', 'restaurant:'.$tenant->id)
+                ->where('owner_type', 'restaurant')
+                ->where('owner_id', $tenant->id)
+                ->first();
+            $flow = $validated['payment_flow'] ?? ($esewaConfiguration?->epay_enabled ? 'epay' : 'intent');
+
+            if (! $esewaConfiguration?->enabled
+                || ($flow === 'epay' && (! $esewaConfiguration->epay_enabled || ! $esewaConfiguration->epay_secret_key))
+                || ($flow === 'intent' && (! $esewaConfiguration->intent_enabled || ! $esewaConfiguration->intent_access_key))) {
+                return ApiResponse::error('This restaurant has not configured eSewa payments.', 422);
+            }
+        }
+
         $table = null;
         if (! empty($validated['table_token'])) {
             $table = RestaurantTable::query()
@@ -171,27 +191,51 @@ class PublicMenuController extends Controller
             'items' => $validated['items'],
         ]);
 
-        $this->notifications->tenantAdmins(
-            $tenant->id,
-            'New QR order received',
-            "Order {$order->number} placed at {$branch->name}" . ($table ? " (Table {$table->number})" : ''),
-            'order',
-            ['order_id' => $order->id],
-        );
-
-        try {
-            broadcast(new OrderUpdated($order, 'created'))->toOthers();
-        } catch (\Throwable) {
+        if (! $esewaConfiguration) {
+            $this->notifyOrderPlaced($tenant->id, $branch, $order, $table);
         }
 
-        return ApiResponse::created([
+        $result = [
             'order_id' => $order->id,
             'order_number' => $order->number,
             'tracking_token' => $order->tracking_token,
             'status' => $order->status,
             'total' => (float) $order->total,
             'estimated_ready_at' => now()->addMinutes(18)->toIso8601String(),
-        ], 'Order placed successfully.');
+        ];
+
+        if ($esewaConfiguration) {
+            $flow = $validated['payment_flow'] ?? ($esewaConfiguration->epay_enabled ? 'epay' : 'intent');
+            $returnUrl = url('/track/'.$order->tracking_token);
+            $transaction = $this->esewaPayments->createTransaction(
+                $esewaConfiguration,
+                'restaurant',
+                $tenant->id,
+                Order::class,
+                $order->id,
+                $flow,
+                (float) $order->total,
+                $tenant->currency,
+                $returnUrl,
+            );
+
+            if ($flow === 'epay') {
+                $result['payment'] = $this->esewaPayments->startEpay(
+                    $transaction,
+                    route('esewa.epay.success', ['transaction_uuid' => $transaction->transaction_uuid]),
+                    route('esewa.epay.failure', ['transaction_uuid' => $transaction->transaction_uuid]),
+                ) + ['flow' => $flow, 'transaction_uuid' => $transaction->transaction_uuid];
+            } else {
+                $result['payment'] = $this->esewaPayments->startIntent(
+                    $transaction,
+                    route('esewa.intent.callback', ['transaction_uuid' => $transaction->transaction_uuid]),
+                    $returnUrl.'?payment=pending&transaction='.urlencode($transaction->transaction_uuid).'&flow=intent',
+                    ['remarks' => 'Food order '.$order->number],
+                ) + ['flow' => $flow, 'transaction_uuid' => $transaction->transaction_uuid];
+            }
+        }
+
+        return ApiResponse::created($result, $esewaConfiguration ? 'Order created; complete payment to confirm it.' : 'Order placed successfully.');
     }
 
     public function trackOrder(string $trackingToken): JsonResponse
@@ -272,6 +316,25 @@ class PublicMenuController extends Controller
             ->sortBy(fn (RestaurantSetting $s) => $s->branch_id ? 1 : 0)
             ->mapWithKeys(fn (RestaurantSetting $s) => [$s->key => $s->value]);
 
+        $paymentMethods = (array) ($rows->get('payment_methods') ?? ['cash', 'esewa', 'khalti', 'fonepay']);
+        $esewa = EsewaGatewayConfiguration::query()
+            ->where('owner_key', 'restaurant:'.$tenant->id)
+            ->first();
+        if (! $esewa?->enabled || (
+            ! ($esewa->epay_enabled && $esewa->epay_secret_key)
+            && ! ($esewa->intent_enabled && $esewa->intent_access_key)
+        )) {
+            $paymentMethods = array_values(array_filter($paymentMethods, fn ($method) => $method !== 'esewa'));
+        } elseif (! in_array('esewa', $paymentMethods, true)) {
+            $paymentMethods[] = 'esewa';
+        }
+        $esewaFlows = $esewa?->enabled
+            ? array_values(array_filter([
+                $esewa->epay_enabled && $esewa->epay_secret_key ? 'epay' : null,
+                $esewa->intent_enabled && $esewa->intent_access_key ? 'intent' : null,
+            ]))
+            : [];
+
         return [
             'currency' => (string) ($rows->get('currency') ?? $tenant->currency ?? 'NPR'),
             'tax_inclusive' => (bool) ($rows->get('tax_inclusive') ?? false),
@@ -279,12 +342,29 @@ class PublicMenuController extends Controller
             'service_charge_rate' => (float) ($rows->get('service_charge_percent') ?? 0),
             'qr_enabled' => (bool) ($rows->get('enabled') ?? true),
             'require_customer_phone' => (bool) ($rows->get('require_customer_phone') ?? true),
-            'payment_methods' => (array) ($rows->get('payment_methods') ?? ['cash', 'esewa', 'khalti', 'fonepay']),
+            'payment_methods' => $paymentMethods,
+            'esewa_flows' => $esewaFlows,
             'allow_dine_in' => true,
             'allow_takeaway' => true,
             'allow_delivery' => false,
             'estimated_prep_time' => 18,
         ];
+    }
+
+    private function notifyOrderPlaced(int $tenantId, Branch $branch, Order $order, ?RestaurantTable $table): void
+    {
+        $this->notifications->tenantAdmins(
+            $tenantId,
+            'New QR order received',
+            "Order {$order->number} placed at {$branch->name}".($table ? " (Table {$table->number})" : ''),
+            'order',
+            ['order_id' => $order->id],
+        );
+
+        try {
+            broadcast(new OrderUpdated($order, 'created'))->toOthers();
+        } catch (\Throwable) {
+        }
     }
 
     private function restaurantLogo(?Tenant $tenant): ?string
