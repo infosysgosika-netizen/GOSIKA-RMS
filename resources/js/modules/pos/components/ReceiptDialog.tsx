@@ -288,10 +288,10 @@ export function ReceiptDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" className="print:hidden">
-        <DialogHeader>
-          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#E7F5EC] text-[#177245]">
-            <CheckCircle2 className="h-6 w-6" />
+      <DialogContent size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-4 sm:p-6 print:hidden">
+        <DialogHeader className="mb-3 shrink-0 sm:mb-4">
+          <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[#E7F5EC] text-[#177245] sm:h-11 sm:w-11">
+            <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
           </div>
           <DialogTitle>Payment successful</DialogTitle>
           <DialogDescription>
@@ -302,8 +302,8 @@ export function ReceiptDialog({
         </DialogHeader>
 
         {order ? (
-          <div className="rounded-xl border border-line bg-[#FAFBF8] p-4">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
+          <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-[#FAFBF8] p-3 sm:p-4">
+            <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
               <Badge variant="success" dot>
                 Paid
               </Badge>
@@ -317,7 +317,7 @@ export function ReceiptDialog({
                 <ReceiptText className="h-3 w-3" /> {order.order_number}
               </span>
             </div>
-            <div className="max-h-[46vh] overflow-y-auto rounded-lg bg-surface px-4 py-4 scrollbar-thin">
+            <div className="min-h-0 flex-1 overflow-y-auto rounded-lg bg-surface px-3 py-3 scrollbar-thin sm:px-4 sm:py-4">
               <ReceiptBody
                 order={order}
                 receipt={data?.receipt}
@@ -331,12 +331,13 @@ export function ReceiptDialog({
           <p className="py-8 text-center text-sm text-muted">No receipt data available.</p>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="mt-4 shrink-0">
           <Button
             type="button"
             variant="secondary"
             onClick={() => window.print()}
             disabled={!order}
+            className="min-h-[44px]"
           >
             <Printer className="h-4 w-4" /> Print receipt
           </Button>
@@ -345,6 +346,7 @@ export function ReceiptDialog({
             variant="accent"
             onClick={onNewOrder}
             disabled={!canCreate}
+            className="min-h-[44px]"
           >
             <ReceiptText className="h-4 w-4" /> New order
           </Button>

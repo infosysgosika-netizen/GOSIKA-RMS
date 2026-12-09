@@ -16,7 +16,7 @@ export const DialogContent = forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-pop focus:outline-none data-[state=open]:animate-slide-up',
+        'fixed left-1/2 top-1/2 z-50 max-h-[92dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-pop focus:outline-none data-[state=open]:animate-slide-up sm:w-[calc(100vw-2rem)] sm:p-6',
         {
           sm: 'max-w-md',
           md: 'max-w-lg',
@@ -29,7 +29,7 @@ export const DialogContent = forwardRef<
     >
       {children}
       <DialogPrimitive.Close
-        className="absolute right-4 top-4 rounded-md p-1 text-muted transition-colors hover:bg-canvas hover:text-ink focus:outline-none focus:ring-2 focus:ring-forest/30"
+        className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink focus:outline-none focus:ring-2 focus:ring-forest/30 sm:right-3.5 sm:top-3.5"
         aria-label="Close dialog"
       >
         <X className="h-4 w-4" />

@@ -1,19 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Bike,
+  Check,
   ChefHat,
   CircleAlert,
+  LayoutGrid,
   Pause,
   ReceiptText,
   SearchX,
+  ShoppingBag,
   ShoppingCart,
   UtensilsCrossed,
+  Wallet,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { SearchInput } from '@/components/ui/search-input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -27,6 +40,7 @@ import type {
   CreateOrderPayload,
   StoredReceipt,
 } from '@/modules/pos/types'
+import { usePosViewport } from '@/modules/pos/hooks/usePosViewport'
 import { ProductCard } from '@/modules/pos/components/ProductCard'
 import { CartPanel } from '@/modules/pos/components/CartPanel'
 import { ModifierDialog } from '@/modules/pos/components/ModifierDialog'
@@ -45,6 +59,7 @@ const SHORTCUT_KEYS: Array<{ key: string; label: string }> = [
 
 export default function PosPage() {
   const queryClient = useQueryClient()
+  const viewport = usePosViewport()
 
   const user = useAuthStore((state) => state.user)
   const canCreate = useAuthStore((state) => state.hasPermission('orders.create'))
@@ -64,6 +79,7 @@ export default function PosPage() {
 
   const addItem = usePosCart((state) => state.addItem)
   const setTable = usePosCart((state) => state.setTable)
+  const setOrderType = usePosCart((state) => state.setOrderType)
   const setCurrentOrder = usePosCart((state) => state.setCurrentOrder)
   const loadOrder = usePosCart((state) => state.loadOrder)
   const clearCart = usePosCart((state) => state.clearCart)
@@ -83,7 +99,9 @@ export default function PosPage() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [creatingDraft, setCreatingDraft] = useState(false)
 
+  const creatingDraftRef = useRef(false)
   const searchContainerRef = useRef<HTMLDivElement>(null)
+  const drawerOpen = mobileCartOpen && !viewport.showPersistentCart
 
   const menuQuery = useQuery({
     queryKey: ['pos', 'menu'],
@@ -106,10 +124,22 @@ export default function PosPage() {
     staleTime: 15_000,
   })
 
-  const categories = menuQuery.data?.categories ?? []
+  const categories = useMemo(() => menuQuery.data?.categories ?? [], [menuQuery.data?.categories])
   const serviceChargeRate = menuQuery.data?.service_charge_rate ?? 0
   const taxInclusive = menuQuery.data?.tax_inclusive ?? false
-  const totals = calculateTotals(items, discount, serviceChargeRate, taxInclusive)
+
+  const totals = useMemo(
+    () => calculateTotals(items, discount, serviceChargeRate, taxInclusive),
+    [items, discount, serviceChargeRate, taxInclusive],
+  )
+
+  const cartQuantityByProduct = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const item of items) {
+      map.set(item.productId, (map.get(item.productId) ?? 0) + item.quantity)
+    }
+    return map
+  }, [items])
 
   const allProducts = useMemo(
     () => categories.flatMap((category) => category.products),
@@ -184,30 +214,33 @@ export default function PosPage() {
     return true
   }
 
-  const handleProductSelect = (product: Product) => {
-    if (!canCreate) {
-      toast.error('You need the orders.create permission to add items.')
-      return
-    }
-    if (product.variants?.length || product.modifiers?.length) {
-      setModifierProduct(product)
-      return
-    }
-    addItem({
-      productId: product.id,
-      productName: product.name,
-      imageUrl: product.image_url,
-      variantId: undefined,
-      variantName: null,
-      basePrice: Number(product.price),
-      unitPrice: Number(product.price),
-      quantity: 1,
-      taxRate: Number(product.tax_rate ?? 0),
-      modifiers: [],
-      notes: '',
-    })
-    toast.success(`${product.name} added`, { duration: 1200 })
-  }
+  const handleProductSelect = useCallback(
+    (product: Product) => {
+      if (!canCreate) {
+        toast.error('You need the orders.create permission to add items.')
+        return
+      }
+      if (product.variants?.length || product.modifiers?.length) {
+        setModifierProduct(product)
+        return
+      }
+      addItem({
+        productId: product.id,
+        productName: product.name,
+        imageUrl: product.image_url,
+        variantId: undefined,
+        variantName: null,
+        basePrice: Number(product.price),
+        unitPrice: Number(product.price),
+        quantity: 1,
+        taxRate: Number(product.tax_rate ?? 0),
+        modifiers: [],
+        notes: '',
+      })
+      toast.success(`${product.name} added`, { duration: 1200 })
+    },
+    [addItem, canCreate],
+  )
 
   const handleTableSelect = (table: RestaurantTable) => {
     setTable(table.id, table.name || `Table ${table.number}`)
@@ -215,7 +248,9 @@ export default function PosPage() {
   }
 
   const handlePayNow = async () => {
+    if (creatingDraftRef.current) return
     if (!validateOrder()) return
+    creatingDraftRef.current = true
     setCreatingDraft(true)
     try {
       const order = currentOrderId
@@ -230,6 +265,7 @@ export default function PosPage() {
     } catch (error) {
       toast.error(normalizeApiError(error).message)
     } finally {
+      creatingDraftRef.current = false
       setCreatingDraft(false)
     }
   }
@@ -297,6 +333,7 @@ export default function PosPage() {
   }
 
   const handleHold = () => {
+    if (holdMutation.isPending || creatingDraftRef.current) return
     if (!validateOrder()) return
     holdMutation.mutate()
   }
@@ -370,7 +407,9 @@ export default function PosPage() {
     pay: () => undefined,
     locked: false,
   })
-  shortcutRef.current = { hold: handleHold, pay: handlePayNow, locked: anyModalOpen }
+  useEffect(() => {
+    shortcutRef.current = { hold: handleHold, pay: handlePayNow, locked: anyModalOpen }
+  })
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -408,72 +447,85 @@ export default function PosPage() {
   const heldOrders = heldQuery.data ?? []
   const openBills = openBillsQuery.data ?? []
 
+  const isCompactLandscape = viewport.isCompactLandscape
+  const isNarrowPhone = viewport.mode === 'mobile-portrait' && viewport.width <= 350
+
+  const gridClasses = useMemo(() => {
+    if (viewport.mode === 'mobile-portrait') {
+      return isNarrowPhone ? 'grid-cols-1 gap-2' : 'grid-cols-2 gap-2.5'
+    }
+    if (viewport.mode === 'mobile-landscape') {
+      return 'grid-cols-2 min-[800px]:grid-cols-3 gap-2'
+    }
+    if (viewport.mode === 'tablet-portrait') {
+      return 'grid-cols-3 gap-3'
+    }
+    if (viewport.mode === 'tablet-landscape') {
+      return 'grid-cols-2 min-[900px]:grid-cols-3 gap-3'
+    }
+    return 'grid-cols-3 2xl:grid-cols-4 min-[1700px]:grid-cols-5 gap-3'
+  }, [isNarrowPhone, viewport.mode])
+
+  const cardDensity = isNarrowPhone ? 'row' : isCompactLandscape ? 'compact' : 'default'
+
+  const categorySidebarWidth = useMemo(() => {
+    if (viewport.mode === 'mobile-landscape') return 'w-[112px] min-[760px]:w-[132px]'
+    if (viewport.mode === 'tablet-landscape') return 'w-[168px]'
+    return 'w-[200px] xl:w-[220px]'
+  }, [viewport.mode])
+
+  const cartAsideWidth = useMemo(() => {
+    if (viewport.mode === 'mobile-landscape') return 'w-[240px] min-[760px]:w-[270px]'
+    if (viewport.mode === 'tablet-landscape') return 'w-[344px]'
+    return 'w-[390px] xl:w-[420px]'
+  }, [viewport.mode])
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-canvas">
       <div className="flex min-h-0 flex-1">
-        {/* Catalog */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-line bg-surface/95 px-3 py-2.5 backdrop-blur sm:px-4">
-            <div className="flex items-center gap-2">
-              <div ref={searchContainerRef} className="min-w-0 flex-1">
-                <SearchInput
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search products, SKU or barcode…"
-                  aria-label="Search menu"
-                />
+        {/* Left category sidebar for landscape / tablet-landscape / desktop */}
+        {viewport.showCategorySidebar ? (
+          <aside
+            aria-label="Menu categories"
+            className={cn(
+              'flex shrink-0 flex-col border-r border-line bg-surface',
+              categorySidebarWidth,
+            )}
+          >
+            {!isCompactLandscape ? (
+              <div className="shrink-0 border-b border-line px-3 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  Categories
+                </p>
               </div>
-              <div className="hidden items-center gap-1.5 sm:flex">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setHeldOpen(true)}
-                  className="h-10"
-                >
-                  <Pause className="h-3.5 w-3.5" />
-                  Held
-                  <Badge variant={heldOrders.length ? 'warning' : 'neutral'}>
-                    {heldOrders.length}
-                  </Badge>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setOpenBillsOpen(true)}
-                  className="h-10"
-                >
-                  <ReceiptText className="h-3.5 w-3.5" />
-                  Open bills
-                  <Badge variant={openBills.length ? 'accent' : 'neutral'}>
-                    {openBills.length}
-                  </Badge>
-                </Button>
-              </div>
-            </div>
-
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+            ) : null}
+            <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5 scrollbar-thin sm:p-2">
               <button
                 type="button"
                 onClick={() => setActiveCategory('all')}
                 aria-pressed={activeCategory === 'all'}
                 className={cn(
-                  'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors',
+                  'flex w-full items-center justify-between gap-1.5 rounded-lg text-left font-semibold transition-colors',
+                  isCompactLandscape ? 'min-h-[38px] px-2 py-1.5 text-[11px]' : 'min-h-[44px] px-2.5 py-2 text-[12px]',
                   activeCategory === 'all'
-                    ? 'border-forest bg-forest text-white'
-                    : 'border-line bg-surface text-muted hover:border-forest/30 hover:text-forest',
+                    ? 'bg-forest text-white shadow-sm'
+                    : 'text-ink hover:bg-canvas hover:text-forest',
                 )}
               >
-                <UtensilsCrossed className="h-3.5 w-3.5" />
-                All items
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">All items</span>
+                </span>
                 <span
                   className={cn(
-                    'rounded-full px-1.5 py-0.5 text-[10px]',
-                    activeCategory === 'all' ? 'bg-white/15 text-white' : 'bg-canvas text-muted',
+                    'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                    activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-canvas text-muted',
                   )}
                 >
                   {allProducts.length}
                 </span>
               </button>
+
               {categories.map((category) => {
                 const active = activeCategory === category.id
                 return (
@@ -483,17 +535,20 @@ export default function PosPage() {
                     onClick={() => setActiveCategory(category.id)}
                     aria-pressed={active}
                     className={cn(
-                      'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors',
+                      'flex w-full items-center justify-between gap-1.5 rounded-lg text-left font-semibold transition-colors',
+                      isCompactLandscape
+                        ? 'min-h-[38px] px-2 py-1.5 text-[11px]'
+                        : 'min-h-[44px] px-2.5 py-2 text-[12px]',
                       active
-                        ? 'border-forest bg-forest text-white'
-                        : 'border-line bg-surface text-muted hover:border-forest/30 hover:text-forest',
+                        ? 'bg-forest text-white shadow-sm'
+                        : 'text-ink hover:bg-canvas hover:text-forest',
                     )}
                   >
-                    {category.name}
+                    <span className="truncate">{category.name}</span>
                     <span
                       className={cn(
-                        'rounded-full px-1.5 py-0.5 text-[10px]',
-                        active ? 'bg-white/15 text-white' : 'bg-canvas text-muted',
+                        'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                        active ? 'bg-white/20 text-white' : 'bg-canvas text-muted',
                       )}
                     >
                       {category.products.length}
@@ -501,12 +556,198 @@ export default function PosPage() {
                   </button>
                 )
               })}
+            </nav>
+          </aside>
+        ) : null}
+
+        {/* Catalog */}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            className={cn(
+              'shrink-0 border-b border-line bg-surface/95 backdrop-blur',
+              isCompactLandscape ? 'px-2.5 py-1.5' : 'px-2.5 py-2 sm:px-4 sm:py-2.5',
+            )}
+          >
+            <div className={cn('flex items-center gap-1.5 sm:gap-2', isNarrowPhone && 'flex-wrap')}>
+              <div ref={searchContainerRef} className={cn('min-w-0 flex-1', isNarrowPhone && 'basis-full')}>
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder={isCompactLandscape ? 'Search menu…' : 'Search products, SKU or barcode…'}
+                  aria-label="Search menu"
+                  className={isCompactLandscape ? 'h-9 text-xs' : 'h-10'}
+                />
+              </div>
+
+              {!viewport.showPersistentCart ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Select table or order type"
+                      className={cn(
+                        'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors',
+                        orderType === 'dine_in' && !tableId
+                          ? 'border-dashed border-accent/50 bg-accent-50 text-accent-700'
+                          : 'border-forest/25 bg-soft/60 text-forest',
+                      )}
+                    >
+                      {orderType === 'dine_in' ? (
+                        <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                      ) : orderType === 'takeaway' ? (
+                        <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Bike className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span className="max-w-[72px] truncate sm:max-w-[110px]">
+                        {orderType === 'dine_in'
+                          ? tableId
+                            ? tableLabel || `T${tableId}`
+                            : 'Table'
+                          : orderType === 'takeaway'
+                            ? 'Takeaway'
+                            : 'Delivery'}
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuLabel>Order type &amp; table</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setOrderType('dine_in')
+                        setTablePickerOpen(true)
+                      }}
+                      className="min-h-[42px]"
+                    >
+                      <LayoutGrid className="h-4 w-4 text-forest" />
+                      <span className="flex-1 truncate">
+                        {tableId ? `Dine-in · ${tableLabel || `Table #${tableId}`}` : 'Dine-in · Pick table'}
+                      </span>
+                      {orderType === 'dine_in' ? <Check className="h-3.5 w-3.5 text-forest" /> : null}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => setOrderType('takeaway')}
+                      className="min-h-[42px]"
+                    >
+                      <ShoppingBag className="h-4 w-4 text-muted" />
+                      <span className="flex-1">Takeaway</span>
+                      {orderType === 'takeaway' ? <Check className="h-3.5 w-3.5 text-forest" /> : null}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => setOrderType('delivery')}
+                      className="min-h-[42px]"
+                    >
+                      <Bike className="h-4 w-4 text-muted" />
+                      <span className="flex-1">Delivery</span>
+                      {orderType === 'delivery' ? <Check className="h-3.5 w-3.5 text-forest" /> : null}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setHeldOpen(true)}
+                  aria-label={`Held orders (${heldOrders.length})`}
+                  className={cn(
+                    isCompactLandscape ? 'h-9 px-2' : 'h-10 px-2.5 sm:px-3',
+                  )}
+                >
+                  <Pause className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Held</span>
+                  <Badge variant={heldOrders.length ? 'warning' : 'neutral'}>
+                    {heldOrders.length}
+                  </Badge>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setOpenBillsOpen(true)}
+                  aria-label={`Open bills (${openBills.length})`}
+                  className={cn(
+                    isCompactLandscape ? 'h-9 px-2' : 'h-10 px-2.5 sm:px-3',
+                  )}
+                >
+                  <ReceiptText className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Open bills</span>
+                  <Badge variant={openBills.length ? 'accent' : 'neutral'}>
+                    {openBills.length}
+                  </Badge>
+                </Button>
+              </div>
             </div>
+
+            {/* Horizontal category chips for portrait screens */}
+            {!viewport.showCategorySidebar ? (
+              <div
+                role="region"
+                aria-label="Menu categories"
+                className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory('all')}
+                  aria-pressed={activeCategory === 'all'}
+                  className={cn(
+                    'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors',
+                    activeCategory === 'all'
+                      ? 'border-forest bg-forest text-white'
+                      : 'border-line bg-surface text-muted hover:border-forest/30 hover:text-forest',
+                  )}
+                >
+                  <UtensilsCrossed className="h-3.5 w-3.5" />
+                  All
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[10px]',
+                      activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-canvas text-muted',
+                    )}
+                  >
+                    {allProducts.length}
+                  </span>
+                </button>
+                {categories.map((category) => {
+                  const active = activeCategory === category.id
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      onClick={() => setActiveCategory(category.id)}
+                      aria-pressed={active}
+                      className={cn(
+                        'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors',
+                        active
+                          ? 'border-forest bg-forest text-white'
+                          : 'border-line bg-surface text-muted hover:border-forest/30 hover:text-forest',
+                      )}
+                    >
+                      {category.name}
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0.5 text-[10px]',
+                          active ? 'bg-white/20 text-white' : 'bg-canvas text-muted',
+                        )}
+                      >
+                        {category.products.length}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-thin sm:px-4">
+          <div
+            className={cn(
+              'min-h-0 flex-1 overflow-y-auto scrollbar-thin',
+              isCompactLandscape ? 'px-2.5 py-2.5' : 'px-2.5 py-3 sm:px-4 sm:py-4',
+            )}
+          >
             {!canCreate ? (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-accent/30 bg-accent-50 px-3.5 py-3 text-[12px] leading-relaxed text-accent-700">
+              <div className="mb-3 flex items-start gap-2 rounded-xl border border-accent/30 bg-accent-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-accent-700">
                 <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 Your role can browse the menu but cannot create orders. Ask a manager for the
                 <span className="mx-1 font-semibold">orders.create</span> permission.
@@ -514,10 +755,15 @@ export default function PosPage() {
             ) : null}
 
             {menuQuery.isLoading ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              <div className={cn('grid', gridClasses)}>
                 {Array.from({ length: 8 }).map((_, index) => (
                   <div key={index} className="overflow-hidden rounded-xl border border-line bg-surface">
-                    <Skeleton className="aspect-[4/3] w-full rounded-none" />
+                    <Skeleton
+                      className={cn(
+                        'w-full rounded-none',
+                        isCompactLandscape ? 'aspect-[16/9]' : 'aspect-[4/3]',
+                      )}
+                    />
                     <div className="space-y-2 p-3">
                       <Skeleton className="h-3 w-3/4" />
                       <Skeleton className="h-3 w-1/2" />
@@ -550,22 +796,29 @@ export default function PosPage() {
               />
             ) : (
               <>
-                <div className="mb-2.5 flex items-center justify-between gap-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <div
+                  className={cn(
+                    'flex items-center justify-between gap-3',
+                    isCompactLandscape ? 'mb-1.5' : 'mb-2.5',
+                  )}
+                >
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                     {activeCategory === 'all'
                       ? 'All products'
                       : categories.find((category) => category.id === activeCategory)?.name}
                   </p>
-                  <p className="text-[11px] text-muted">
+                  <p className="shrink-0 text-[11px] text-muted">
                     {filteredProducts.length} item{filteredProducts.length === 1 ? '' : 's'}
                   </p>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                <div className={cn('grid', gridClasses)}>
                   {filteredProducts.map((product) => (
                     <ProductCard
                       key={product.id}
                       product={product}
                       currency={currency}
+                      cartQuantity={cartQuantityByProduct.get(product.id) ?? 0}
+                      density={cardDensity}
                       disabled={!canCreate}
                       onSelect={handleProductSelect}
                     />
@@ -575,88 +828,29 @@ export default function PosPage() {
             )}
           </div>
 
-          <div className="hidden shrink-0 items-center gap-4 border-t border-line bg-surface px-4 py-1.5 lg:flex">
-            {SHORTCUT_KEYS.map((shortcut) => (
-              <span key={shortcut.key} className="inline-flex items-center gap-1 text-[10px] text-muted">
-                <kbd className="rounded border border-line bg-[#FAFBF8] px-1 py-0.5 font-mono text-[9px] font-semibold text-ink">
-                  {shortcut.key}
-                </kbd>
-                {shortcut.label}
+          {viewport.mode === 'desktop' ? (
+            <div className="flex shrink-0 items-center gap-4 border-t border-line bg-surface px-4 py-1.5">
+              {SHORTCUT_KEYS.map((shortcut) => (
+                <span key={shortcut.key} className="inline-flex items-center gap-1 text-[10px] text-muted">
+                  <kbd className="rounded border border-line bg-[#FAFBF8] px-1 py-0.5 font-mono text-[9px] font-semibold text-ink">
+                    {shortcut.key}
+                  </kbd>
+                  {shortcut.label}
+                </span>
+              ))}
+              <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted">
+                <CircleAlert className="h-3 w-3" /> Totals shown in the cart are estimates
               </span>
-            ))}
-            <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted">
-              <CircleAlert className="h-3 w-3" /> Totals shown in the cart are estimates
-            </span>
-          </div>
+            </div>
+          ) : null}
         </section>
 
-        {/* Desktop cart */}
-        <aside className="hidden w-[390px] shrink-0 border-l border-line bg-surface lg:block xl:w-[430px]">
-          <CartPanel
-            currency={currency}
-            serviceChargeRate={serviceChargeRate}
-            taxInclusive={taxInclusive}
-            canCreate={canCreate}
-            canDiscount={canDiscount}
-            onCheckout={handlePayNow}
-            onHold={handleHold}
-            onClear={handleClear}
-            onPrintLast={handlePrintLast}
-            onOpenHeld={() => setHeldOpen(true)}
-            onOpenBills={() => setOpenBillsOpen(true)}
-            onOpenTablePicker={() => setTablePickerOpen(true)}
-            heldCount={heldOrders.length}
-            openBillsCount={openBills.length}
-            holding={holdMutation.isPending || creatingDraft}
-          />
-        </aside>
-      </div>
-
-      {/* Mobile cart bar */}
-      <div className="flex shrink-0 items-center gap-2 border-t border-line bg-surface px-3 py-2.5 lg:hidden">
-        <Button
-          variant="secondary"
-          onClick={() => setHeldOpen(true)}
-          className="h-11 px-3"
-          aria-label="Held orders"
-        >
-          <Pause className="h-4 w-4" />
-          <span className="hidden sm:inline">Held</span>
-          <Badge variant={heldOrders.length ? 'warning' : 'neutral'}>{heldOrders.length}</Badge>
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setOpenBillsOpen(true)}
-          className="h-11 px-3"
-          aria-label="Open bills"
-        >
-          <ReceiptText className="h-4 w-4" />
-          <span className="hidden sm:inline">Bills</span>
-          <Badge variant={openBills.length ? 'accent' : 'neutral'}>{openBills.length}</Badge>
-        </Button>
-        <Button
-          variant="accent"
-          onClick={() => setMobileCartOpen(true)}
-          className="h-11 min-w-0 flex-1 justify-between"
-        >
-          <span className="inline-flex items-center gap-2">
-            <ShoppingCart className="h-4 w-4" />
-            <span className="truncate">{totals.itemCount} items</span>
-          </span>
-          <span className="shrink-0 font-semibold">{formatCurrency(totals.total, currency)}</span>
-        </Button>
-      </div>
-
-      {/* Mobile cart sheet */}
-      {mobileCartOpen ? (
-        <div className="fixed inset-0 z-[60] flex justify-end lg:hidden" role="dialog" aria-modal="true">
-          <button
-            type="button"
-            aria-label="Close cart"
-            className="absolute inset-0 bg-forest-950/45 backdrop-blur-[2px]"
-            onClick={() => setMobileCartOpen(false)}
-          />
-          <div className="relative h-full w-full max-w-md animate-slide-in-right bg-surface shadow-pop">
+        {/* Persistent cart sidebar on mobile-landscape (>=600w), tablet-landscape, and desktop */}
+        {viewport.showPersistentCart ? (
+          <aside
+            aria-label="Order cart"
+            className={cn('shrink-0 border-l border-line bg-surface', cartAsideWidth)}
+          >
             <CartPanel
               currency={currency}
               serviceChargeRate={serviceChargeRate}
@@ -667,20 +861,120 @@ export default function PosPage() {
               onHold={handleHold}
               onClear={handleClear}
               onPrintLast={handlePrintLast}
-              onOpenHeld={() => {
-                setMobileCartOpen(false)
-                setHeldOpen(true)
-              }}
-              onOpenBills={() => {
-                setMobileCartOpen(false)
-                setOpenBillsOpen(true)
-              }}
+              onOpenHeld={() => setHeldOpen(true)}
+              onOpenBills={() => setOpenBillsOpen(true)}
               onOpenTablePicker={() => setTablePickerOpen(true)}
               heldCount={heldOrders.length}
               openBillsCount={openBills.length}
-              holding={holdMutation.isPending || creatingDraft}
-              onClose={() => setMobileCartOpen(false)}
+              holding={holdMutation.isPending}
+              paying={creatingDraft}
+              compact={isCompactLandscape}
             />
+          </aside>
+        ) : null}
+      </div>
+
+      {/* Mobile / Tablet Portrait bottom cart summary bar */}
+      {!viewport.showPersistentCart ? (
+        <div className="px-safe pb-[max(0.625rem,env(safe-area-inset-bottom))] flex shrink-0 items-center gap-2 border-t border-line bg-surface px-2.5 pt-2 sm:px-4">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => setMobileCartOpen(true)}
+            aria-label={`Open cart, ${totals.itemCount} items, total ${formatCurrency(totals.total, currency)}`}
+            className="min-h-[48px] min-w-0 flex-1 justify-between px-3.5"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <ShoppingCart className="h-4 w-4 shrink-0" />
+              <span className="truncate font-semibold">
+                {totals.itemCount === 0
+                  ? 'Cart is empty'
+                  : `${totals.itemCount} item${totals.itemCount === 1 ? '' : 's'}`}
+              </span>
+              {orderType === 'dine_in' && tableLabel ? (
+                <span className="hidden truncate rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium sm:inline">
+                  {tableLabel}
+                </span>
+              ) : null}
+            </span>
+            <span className="shrink-0 font-bold tabular-nums">
+              {formatCurrency(totals.total, currency)}
+            </span>
+          </Button>
+
+          {items.length > 0 ? (
+            <Button
+              type="button"
+              variant="accent"
+              onClick={handlePayNow}
+              loading={creatingDraft}
+              disabled={!canCreate || holdMutation.isPending}
+              className="min-h-[48px] shrink-0 px-3.5 font-semibold sm:px-5"
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Pay</span>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Mobile bottom-sheet / Tablet drawer cart */}
+      {drawerOpen ? (
+        <div
+          className={cn(
+            'fixed inset-0 z-[60] flex',
+            viewport.mode === 'tablet-portrait' ? 'justify-end' : 'items-end justify-center',
+          )}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order cart"
+        >
+          <button
+            type="button"
+            aria-label="Close cart"
+            className="absolute inset-0 bg-forest-950/50 backdrop-blur-[2px]"
+            onClick={() => setMobileCartOpen(false)}
+          />
+          <div
+            className={cn(
+              'relative flex flex-col overflow-hidden bg-surface shadow-pop',
+              viewport.mode === 'tablet-portrait'
+                ? 'h-full w-full max-w-md animate-slide-in-right border-l border-line'
+                : 'h-[90dvh] max-h-[92dvh] w-full animate-slide-up rounded-t-2xl border-t border-line',
+            )}
+          >
+            {viewport.mode !== 'tablet-portrait' ? (
+              <div className="flex shrink-0 justify-center pt-2">
+                <span className="h-1 w-10 rounded-full bg-line" aria-hidden />
+              </div>
+            ) : null}
+            <div className="min-h-0 flex-1">
+              <CartPanel
+                currency={currency}
+                serviceChargeRate={serviceChargeRate}
+                taxInclusive={taxInclusive}
+                canCreate={canCreate}
+                canDiscount={canDiscount}
+                onCheckout={handlePayNow}
+                onHold={handleHold}
+                onClear={handleClear}
+                onPrintLast={handlePrintLast}
+                onOpenHeld={() => {
+                  setMobileCartOpen(false)
+                  setHeldOpen(true)
+                }}
+                onOpenBills={() => {
+                  setMobileCartOpen(false)
+                  setOpenBillsOpen(true)
+                }}
+                onOpenTablePicker={() => setTablePickerOpen(true)}
+                heldCount={heldOrders.length}
+                openBillsCount={openBills.length}
+                holding={holdMutation.isPending}
+                paying={creatingDraft}
+                onClose={() => setMobileCartOpen(false)}
+              />
+            </div>
           </div>
         </div>
       ) : null}

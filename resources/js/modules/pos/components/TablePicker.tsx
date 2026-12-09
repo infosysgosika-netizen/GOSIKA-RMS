@@ -43,8 +43,8 @@ export function TablePicker({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
-        <DialogHeader>
+      <DialogContent size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-4 sm:p-6">
+        <DialogHeader className="mb-3 shrink-0 sm:mb-4">
           <DialogTitle>Choose a table</DialogTitle>
           <DialogDescription>
             {availableCount} of {tables.length} tables are available on this floor.
@@ -70,7 +70,7 @@ export function TablePicker({
             </p>
           </div>
         ) : (
-          <div className="grid max-h-[58vh] grid-cols-2 gap-3 overflow-y-auto pr-1 scrollbar-thin sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid min-h-0 flex-1 grid-cols-2 gap-2.5 overflow-y-auto pr-1 scrollbar-thin sm:grid-cols-3 sm:gap-3 md:grid-cols-4">
             {tables.map((table) => {
               const selected = table.id === selectedTableId
               const selectable = table.status === 'available' || selected

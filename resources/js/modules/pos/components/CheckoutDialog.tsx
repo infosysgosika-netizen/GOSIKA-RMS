@@ -180,11 +180,11 @@ export function CheckoutDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl" className="max-h-[94vh] p-0">
-        <div className="border-b border-line bg-[#FAFBF8] px-6 py-5 pr-12">
+      <DialogContent size="xl" className="flex max-h-[94dvh] flex-col overflow-hidden p-0">
+        <div className="shrink-0 border-b border-line bg-[#FAFBF8] px-4 py-3.5 pr-12 sm:px-6 sm:py-5 sm:pr-14">
           <DialogHeader className="mb-0">
-            <DialogTitle>Take payment</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-base sm:text-lg">Take payment</DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm">
               {order
                 ? `${order.order_number} · ${order.type === 'dine_in' ? 'Dine-in' : order.type === 'takeaway' ? 'Takeaway' : 'Delivery'}${order.table ? ` · ${order.table.name || `Table ${order.table.number}`}` : ''}`
                 : 'Preparing the order…'}
@@ -197,9 +197,9 @@ export function CheckoutDialog({
             <Spinner />
           </div>
         ) : (
-          <div className="grid max-h-[74vh] grid-cols-1 overflow-y-auto scrollbar-thin lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto scrollbar-thin lg:grid-cols-[0.9fr_1.1fr]">
             {/* Order summary */}
-            <div className="border-b border-line p-6 lg:border-b-0 lg:border-r">
+            <div className="border-b border-line p-4 sm:p-6 lg:border-b-0 lg:border-r">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                 Bill summary
               </p>
@@ -318,7 +318,7 @@ export function CheckoutDialog({
             </div>
 
             {/* Payments */}
-            <div className="flex flex-col p-6">
+            <div className="flex flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                   Payments
@@ -352,7 +352,7 @@ export function CheckoutDialog({
                             <CreditCard className="h-3.5 w-3.5" />
                           )}
                         </span>
-                        <div className="grid min-w-0 flex-1 grid-cols-[1fr_110px] gap-2">
+                        <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 min-[380px]:grid-cols-[1fr_110px]">
                           <Select
                             value={row.method}
                             aria-label={`Payment method ${index + 1}`}
@@ -383,7 +383,7 @@ export function CheckoutDialog({
                           onClick={() => removeRow(row.key)}
                           disabled={rows.length <= 1}
                           aria-label="Remove payment row"
-                          className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-red-50 hover:text-danger disabled:opacity-30"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-red-50 hover:text-danger disabled:opacity-30"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -502,6 +502,7 @@ export function CheckoutDialog({
                   variant="secondary"
                   onClick={() => onOpenChange(false)}
                   disabled={checkout.isPending}
+                  className="min-h-[44px]"
                 >
                   Cancel
                 </Button>
@@ -510,7 +511,7 @@ export function CheckoutDialog({
                   variant="accent"
                   onClick={handleSubmit}
                   loading={checkout.isPending}
-                  className="min-w-[190px]"
+                  className="min-h-[44px] min-w-[190px]"
                 >
                   <Wallet className="h-4 w-4" /> Complete payment
                   <ArrowRight className="h-4 w-4" />

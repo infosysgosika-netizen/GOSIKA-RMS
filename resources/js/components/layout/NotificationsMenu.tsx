@@ -45,7 +45,7 @@ export function NotificationsMenu({ dark }: { dark?: boolean }) {
           ) : null}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-[340px] p-0">
+      <DropdownMenuContent className="w-[min(340px,calc(100vw-1rem))] p-0">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <p className="text-sm font-semibold text-ink">Notifications</p>
           <button

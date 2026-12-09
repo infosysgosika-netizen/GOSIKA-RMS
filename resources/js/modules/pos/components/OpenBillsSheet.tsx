@@ -73,7 +73,7 @@ export function OpenBillsSheet({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -84,12 +84,12 @@ export function OpenBillsSheet({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search bill, table or customer…"
-              className="h-9 pl-8 text-[12px]"
+              className="h-10 pl-8 text-[12px]"
             />
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 scrollbar-thin">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] scrollbar-thin">
           {loading ? (
             <div className="flex items-center justify-center py-20">
               <Spinner />
@@ -164,7 +164,7 @@ export function OpenBillsSheet({
                     <Button
                       size="sm"
                       variant="primary"
-                      className="mt-3 w-full"
+                      className="mt-3 min-h-[42px] w-full"
                       loading={resuming}
                       onClick={() => onResume(order.id)}
                     >

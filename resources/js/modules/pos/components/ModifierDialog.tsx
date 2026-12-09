@@ -155,23 +155,23 @@ export function ModifierDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" className="max-h-[92vh] p-0">
-        <div className="flex items-start gap-4 border-b border-line p-6 pr-12">
+      <DialogContent size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-0">
+        <div className="flex shrink-0 items-start gap-3 border-b border-line p-4 pr-12 sm:gap-4 sm:p-5 sm:pr-14">
           {product.image_url ? (
             <img
               src={product.image_url}
               alt=""
-              className="h-16 w-16 shrink-0 rounded-xl border border-line object-cover"
+              className="h-14 w-14 shrink-0 rounded-xl border border-line object-cover sm:h-16 sm:w-16"
             />
           ) : (
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-soft text-xl font-semibold text-forest/50">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-soft text-xl font-semibold text-forest/50 sm:h-16 sm:w-16">
               {product.name.slice(0, 1).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
             <DialogHeader className="mb-0">
-              <DialogTitle>{product.name}</DialogTitle>
-              <DialogDescription>
+              <DialogTitle className="text-base sm:text-lg">{product.name}</DialogTitle>
+              <DialogDescription className="text-xs sm:text-sm">
                 Choose options and quantity. Required choices are marked.
               </DialogDescription>
             </DialogHeader>
@@ -182,7 +182,7 @@ export function ModifierDialog({
           </div>
         </div>
 
-        <div className="max-h-[52vh] space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 scrollbar-thin sm:px-6 sm:py-5">
           {product.variants?.length ? (
             <section>
               <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -304,7 +304,7 @@ export function ModifierDialog({
           </section>
         </div>
 
-        <div className="border-t border-line bg-[#FAFBF8] p-4 sm:p-5">
+        <div className="shrink-0 border-t border-line bg-[#FAFBF8] p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="text-[13px] font-medium text-muted">Quantity</span>
