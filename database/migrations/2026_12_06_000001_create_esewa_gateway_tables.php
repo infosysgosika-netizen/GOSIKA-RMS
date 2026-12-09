@@ -51,7 +51,10 @@ return new class extends Migration
             $table->timestamp('verified_at')->nullable();
             $table->timestamps();
 
-            $table->index(['payment_owner_type', 'payment_owner_id', 'status']);
+            $table->index(
+                ['payment_owner_type', 'payment_owner_id', 'status'],
+                'esewa_tx_owner_status_idx'
+            );
             $table->index(['payable_type', 'payable_id']);
         });
 
