@@ -44,6 +44,48 @@ class EmailTemplateDefaults
                 'body' => "Hello {{customer_name}},\n\nYour order {{order_number}} at {{restaurant_name}} is complete. Your receipt is below.",
                 'action_label' => 'View order',
             ],
+            'invoice_issued' => [
+                'label' => 'Subscription invoice issued',
+                'subject' => 'Invoice {{invoice_number}} for {{restaurant_name}}',
+                'heading' => 'New subscription invoice',
+                'body' => "Hello {{owner_name}},\n\nInvoice {{invoice_number}} for {{plan_name}} ({{amount}}) has been issued for {{restaurant_name}}. Due date: {{due_at}}.",
+                'action_label' => 'View & pay invoice',
+            ],
+            'payment_successful' => [
+                'label' => 'Subscription payment successful',
+                'subject' => 'Payment receipt for {{invoice_number}} — {{restaurant_name}}',
+                'heading' => 'Payment confirmed',
+                'body' => "Hello {{owner_name}},\n\nWe received your payment of {{amount}} for invoice {{invoice_number}} ({{reference}}). Thank you for continuing with GOSIKA RMS.",
+                'action_label' => 'View receipt',
+            ],
+            'payment_failed' => [
+                'label' => 'Subscription payment failed',
+                'subject' => 'Payment unsuccessful for {{invoice_number}}',
+                'heading' => 'Payment could not be completed',
+                'body' => "Hello {{owner_name}},\n\nYour recent payment attempt for invoice {{invoice_number}} ({{amount}}) was not completed. Please retry from your billing portal.",
+                'action_label' => 'Retry payment',
+            ],
+            'subscription_upgraded' => [
+                'label' => 'Subscription upgraded',
+                'subject' => '{{restaurant_name}} upgraded to {{plan_name}}',
+                'heading' => 'Plan upgraded',
+                'body' => "Hello {{owner_name}},\n\nYour subscription for {{restaurant_name}} has been upgraded to {{plan_name}} ({{billing_cycle}}). New features and limits are now active.",
+                'action_label' => 'Open billing',
+            ],
+            'downgrade_scheduled' => [
+                'label' => 'Subscription downgrade scheduled',
+                'subject' => 'Scheduled plan change for {{restaurant_name}}',
+                'heading' => 'Downgrade scheduled',
+                'body' => "Hello {{owner_name}},\n\nYour request to change {{restaurant_name}} to {{plan_name}} ({{billing_cycle}}) is scheduled for {{effective_at}}. Your current plan remains active until then.",
+                'action_label' => 'Manage subscription',
+            ],
+            'subscription_renewed' => [
+                'label' => 'Subscription renewed',
+                'subject' => '{{restaurant_name}} subscription renewed',
+                'heading' => 'Subscription renewed',
+                'body' => "Hello {{owner_name}},\n\nYour {{plan_name}} subscription for {{restaurant_name}} has been renewed through {{ends_at}}.",
+                'action_label' => 'View subscription',
+            ],
         ];
     }
 }
