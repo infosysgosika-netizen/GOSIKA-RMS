@@ -89,37 +89,65 @@ export function DataTable<T>({
     )
   }
 
-  return (
-    <div className={cn('w-full', className)}>
-      {mobileCard ? (
-        <div className="space-y-3 p-3 md:hidden">
-          {data.map((row) => (
-            <div
-              key={rowKey(row)}
-              role={onRowClick ? 'button' : undefined}
-              tabIndex={onRowClick ? 0 : undefined}
-              className={cn(
-                'rounded-xl border border-line bg-surface p-3 shadow-card',
-                onRowClick && 'cursor-pointer',
-              )}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              onKeyDown={
-                onRowClick
-                  ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        onRowClick(row)
-                      }
-                    }
-                  : undefined
-              }
-            >
-              {mobileCard(row)}
+  const renderMobileCard = (row: T) => {
+    if (mobileCard) return mobileCard(row)
+
+    const actionColumn = columns.find((column) => column.key === 'actions')
+    const fields = columns.filter((column) => column.key !== 'actions')
+
+    return (
+      <div className="min-w-0 space-y-3">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+          {fields.map((column) => (
+            <div key={column.key} className={cn('min-w-0', column.align === 'right' && 'text-right')}>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                {column.header}
+              </p>
+              <div className="mt-1 min-w-0 text-[12px] text-ink">{column.cell(row)}</div>
             </div>
           ))}
         </div>
-      ) : null}
-      <div className={cn('overflow-x-auto', mobileCard && 'hidden md:block')}>
+        {actionColumn ? (
+          <div
+            className="flex justify-end border-t border-line pt-2"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {actionColumn.cell(row)}
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn('w-full', className)}>
+      <div className="space-y-3 p-3 md:hidden">
+        {data.map((row) => (
+          <div
+            key={rowKey(row)}
+            role={onRowClick ? 'button' : undefined}
+            tabIndex={onRowClick ? 0 : undefined}
+            className={cn(
+              'rounded-xl border border-line bg-surface p-3 shadow-card',
+              onRowClick && 'cursor-pointer',
+            )}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+            onKeyDown={
+              onRowClick
+                ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      onRowClick(row)
+                    }
+                  }
+                  : undefined
+            }
+          >
+            {renderMobileCard(row)}
+          </div>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
         <table className="data-table">
         <thead>
           <tr>
