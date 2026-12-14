@@ -9,10 +9,13 @@ use App\Models\Permission;
 use App\Models\RestaurantSetting;
 use App\Models\Role;
 use App\Models\Subscription;
+use App\Models\SubscriptionHistory;
 use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Billing\BillingStatuses;
+use App\Services\Billing\InvoiceNumberService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -96,21 +99,49 @@ class TenantProvisioningService
                 'auto_renew' => true,
             ]);
 
+            $initialInvoice = null;
             if ($trialDays === 0 && (float) $amount > 0) {
-                SubscriptionInvoice::query()->create([
+                $initialInvoice = SubscriptionInvoice::query()->create([
                     'tenant_id' => $tenant->id,
                     'subscription_id' => $subscription->id,
-                    'number' => 'INV-'.now()->format('Ym').'-'.strtoupper(Str::random(5)),
+                    'subscription_plan_id' => $plan->id,
+                    'number' => app(InvoiceNumberService::class)->generate(),
+                    'type' => 'subscription',
+                    'billing_cycle' => $cycle,
+                    'period_start' => $subscription->starts_at,
+                    'period_end' => $subscription->ends_at,
+                    'subtotal' => $amount,
+                    'discount_amount' => 0,
+                    'proration_credit' => 0,
                     'amount' => $amount,
                     'tax_amount' => 0,
                     'total' => $amount,
+                    'amount_paid' => 0,
+                    'balance_due' => $amount,
                     'currency' => $tenant->currency,
-                    'status' => 'open',
+                    'status' => BillingStatuses::INVOICE_UNPAID,
                     'issued_at' => now(),
                     'due_at' => now()->addDays(7),
                     'line_items' => [['description' => "{$plan->name} plan — {$cycle}", 'amount' => (float) $amount]],
                 ]);
             }
+
+            SubscriptionHistory::query()->create([
+                'tenant_id' => $tenant->id,
+                'subscription_id' => $subscription->id,
+                'from_plan_id' => null,
+                'to_plan_id' => $plan->id,
+                'change_type' => 'initial',
+                'billing_cycle' => $cycle,
+                'previous_amount' => null,
+                'new_amount' => $amount,
+                'currency' => $tenant->currency,
+                'effective_at' => $subscription->starts_at,
+                'period_start' => $subscription->starts_at,
+                'period_end' => $subscription->ends_at,
+                'subscription_invoice_id' => $initialInvoice?->id,
+                'reason' => $trialDays > 0 ? "Initial {$trialDays}-day trial provisioned" : 'Initial subscription provisioned',
+            ]);
 
             $this->seedDefaultSettings($tenant);
 

@@ -1,4 +1,4 @@
-import { api, getData, postData } from '@/lib/api/client'
+import { api, getData, patchData, postData, putData } from '@/lib/api/client'
 import type { ApiEnvelope, AuthResponse, AuthUser } from '@/types'
 
 export interface ForgotPasswordPayload {
@@ -8,6 +8,20 @@ export interface ForgotPasswordPayload {
 export interface ResetPasswordPayload {
   email: string
   token: string
+  password: string
+  password_confirmation: string
+}
+
+export interface UpdateProfilePayload {
+  name: string
+  email: string
+  phone: string
+  avatar_url: string
+  current_password?: string
+}
+
+export interface ChangePasswordPayload {
+  current_password: string
   password: string
   password_confirmation: string
 }
@@ -25,6 +39,9 @@ export const authApi = {
   },
 
   me: () => getData<AuthUser>('/auth/me'),
+  updateProfile: (payload: UpdateProfilePayload) => patchData<AuthUser>('/auth/profile', payload),
+  changePassword: (payload: ChangePasswordPayload) =>
+    putData<{ message: string }>('/auth/password', payload),
 
   logout: async () => {
     await api.post('/auth/logout')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsurePlatformPermission;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\PlatformAdmin;
 use App\Http\Middleware\TenantContext;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'platform.admin' => PlatformAdmin::class,
             'tenant.context' => TenantContext::class,
             'permission' => EnsurePermission::class,
+            'platform.permission' => EnsurePlatformPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

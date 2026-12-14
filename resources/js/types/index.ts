@@ -65,7 +65,15 @@ export interface AuthResponse {
   token: string
 }
 
-export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'cancelled' | 'expired' | 'suspended'
+export type SubscriptionStatus =
+  | 'pending'
+  | 'trialing'
+  | 'active'
+  | 'past_due'
+  | 'grace_period'
+  | 'cancelled'
+  | 'expired'
+  | 'suspended'
 
 export interface Restaurant {
   id: number
@@ -100,13 +108,21 @@ export interface SubscriptionPlan {
   description: string | null
   monthly_price: number
   annual_price: number
+  promo_monthly_price?: number | null
+  promo_annual_price?: number | null
+  promo_label?: string | null
   trial_days: number
+  allow_trial?: boolean
   max_branches: number | null
   max_staff: number | null
   features: PlanFeature[] | string[]
   features_configured?: boolean
   is_active: boolean
+  is_visible?: boolean
+  is_archived?: boolean
   sort_order: number
+  upgrade_policy?: string
+  downgrade_policy?: string
   subscribers_count?: number
 }
 
@@ -120,7 +136,18 @@ export interface Subscription {
   starts_at: string
   ends_at: string
   trial_ends_at: string | null
+  grace_ends_at?: string | null
+  past_due_at?: string | null
+  expired_at?: string | null
+  suspended_at?: string | null
   cancelled_at: string | null
+  cancel_reason?: string | null
+  auto_renew?: boolean
+  pending_plan_id?: number | null
+  pending_plan?: SubscriptionPlan | null
+  pending_billing_cycle?: 'monthly' | 'annual' | null
+  pending_effective_at?: string | null
+  last_renewed_at?: string | null
   amount: number
   currency: string
 }
@@ -130,10 +157,17 @@ export interface PlatformPayment {
   reference: string
   tenant: TenantSummary
   subscription_id: number | null
+  invoice_id?: number | null
+  invoice_number?: string | null
   amount: number
+  refunded_amount?: number
   currency: string
   method: string
-  status: 'pending' | 'paid' | 'failed' | 'refunded'
+  gateway?: string | null
+  gateway_reference?: string | null
+  transaction_uuid?: string | null
+  status: 'initiated' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired' | 'refunded' | 'partially_refunded' | string
+  failure_reason?: string | null
   paid_at: string | null
   created_at: string
 }

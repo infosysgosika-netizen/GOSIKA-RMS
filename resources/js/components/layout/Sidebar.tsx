@@ -15,8 +15,6 @@ interface SidebarProps {
 
 export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarProps) {
   const hasPermission = useAuthStore((s) => s.hasPermission)
-  const user = useAuthStore((s) => s.user)
-  const isPlatform = user?.is_platform_admin
   const sidebarOpen = useUiStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
   const dark = variant === 'dark'
@@ -48,7 +46,7 @@ export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarPr
       <nav className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 py-5">
         {groups.map((group) => {
           const visibleItems = group.items.filter(
-            (item) => !item.permission || isPlatform || hasPermission(item.permission),
+            (item) => !item.permission || hasPermission(item.permission),
           )
           if (visibleItems.length === 0) return null
           return (

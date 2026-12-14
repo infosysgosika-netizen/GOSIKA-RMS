@@ -13,6 +13,7 @@ export const staffApi = {
   list: (params?: StaffListParams) => getPaginated<StaffMember>('/staff', params),
   invite: (payload: StaffInviteValues) => postData<StaffInviteResponse>('/staff', payload),
   update: (id: number, payload: Partial<StaffUpdateValues>) => patchData<StaffMember>(`/staff/${id}`, payload),
+  sendPasswordReset: (id: number) => postData<{ email: string }>(`/staff/${id}/password-reset`),
   deactivate: (id: number) => deleteData<void>(`/staff/${id}`),
 }
 

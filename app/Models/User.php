@@ -25,6 +25,7 @@ class User extends Authenticatable
         'avatar_path',
         'password',
         'is_platform_admin',
+        'platform_roles_configured',
         'is_active',
         'password_setup_required',
         'last_login_at',
@@ -42,6 +43,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_platform_admin' => 'boolean',
+            'platform_roles_configured' => 'boolean',
             'is_active' => 'boolean',
             'password_setup_required' => 'boolean',
         ];
@@ -79,6 +81,11 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function platformRoles()
+    {
+        return $this->belongsToMany(PlatformRole::class, 'platform_user_roles')->withTimestamps();
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -92,7 +99,17 @@ class User extends Authenticatable
     public function permissionKeys(): array
     {
         if ($this->is_platform_admin) {
-            return ['*'];
+            if (! $this->platform_roles_configured) {
+                return ['*'];
+            }
+
+            $this->loadMissing('platformRoles.permissions');
+
+            return $this->platformRoles
+                ->flatMap(fn (PlatformRole $role) => $role->permissions->pluck('key'))
+                ->unique()
+                ->values()
+                ->all();
         }
 
         $this->loadMissing('roles.permissions');

@@ -117,8 +117,11 @@ class PlatformInvoiceController extends Controller
 
         $tenant = Tenant::query()->findOrFail($validated['tenant_id']);
         $invoice = $this->invoiceService->createManualInvoice($tenant, $validated, $request->user());
+        $detail = $this->invoiceService->presentInvoiceDetail($invoice);
+        $detail['id'] = $detail['invoice']['id'];
+        $detail['invoice_number'] = $detail['invoice']['number'];
 
-        return ApiResponse::created($this->invoiceService->presentInvoiceDetail($invoice), 'Manual invoice created.');
+        return ApiResponse::created($detail, 'Manual invoice created.');
     }
 
     public function show(int $id): JsonResponse

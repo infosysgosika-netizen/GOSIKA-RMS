@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   BadgeDollarSign,
   CheckCircle2,
   Clock,
+  Eye,
   MoreHorizontal,
   RotateCcw,
 } from 'lucide-react'
@@ -95,9 +97,9 @@ export default function PlatformPaymentsPage() {
   }
 
   const verify = useMutation({
-    mutationFn: (id: number) => platformApi.verifyPayment(id),
+    mutationFn: (id: number) => platformApi.verifyGatewayPayment(id),
     onSuccess: (payment) => {
-      toast.success(`Payment ${payment.reference} verified`)
+      toast.success(`Payment ${payment.reference} verified with gateway`)
       invalidate()
     },
     onError: (error) => toast.error(normalizeApiError(error).message),
@@ -120,7 +122,11 @@ export default function PlatformPaymentsPage() {
     {
       key: 'reference',
       header: 'Reference',
-      cell: (row) => <span className="font-mono text-xs font-medium text-ink">{row.reference}</span>,
+      cell: (row) => (
+        <Link to={`/platform/payments/${row.id}`} className="font-mono text-xs font-semibold text-forest hover:underline">
+          {row.reference}
+        </Link>
+      ),
     },
     {
       key: 'restaurant',
@@ -164,9 +170,8 @@ export default function PlatformPaymentsPage() {
       header: '',
       align: 'right',
       cell: (row) => {
-        const canVerify = row.status === 'pending'
+        const canVerify = row.status === 'pending' && (row.method === 'esewa' || row.gateway === 'esewa')
         const canRefund = row.status === 'paid'
-        if (!canVerify && !canRefund) return <span className="text-xs text-muted">—</span>
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -176,12 +181,17 @@ export default function PlatformPaymentsPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuLabel>Manage</DropdownMenuLabel>
+              <DropdownMenuItem asChild>
+                <Link to={`/platform/payments/${row.id}`}>
+                  <Eye className="h-4 w-4" /> View details
+                </Link>
+              </DropdownMenuItem>
               {canVerify ? (
                 <DropdownMenuItem
                   onSelect={() => verify.mutate(row.id)}
                   disabled={verify.isPending && verify.variables === row.id}
                 >
-                  <CheckCircle2 className="h-4 w-4" /> Verify payment
+                  <CheckCircle2 className="h-4 w-4" /> Verify with eSewa
                 </DropdownMenuItem>
               ) : null}
               {canRefund ? (

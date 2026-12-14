@@ -231,7 +231,9 @@ export default function RestaurantDetailPage() {
       key: 'number',
       header: 'Invoice',
       cell: (row) => (
-        <span className="font-mono text-xs text-ink">{row.number ?? row.reference ?? `#${row.id}`}</span>
+        <Link to={`/platform/invoices/${row.id}`} className="font-mono text-xs font-semibold text-forest hover:underline">
+          {row.number ?? row.reference ?? `#${row.id}`}
+        </Link>
       ),
     },
     {
@@ -269,19 +271,19 @@ export default function RestaurantDetailPage() {
       cell: (row) => (
         <div className="flex flex-wrap justify-end gap-1">
           <Link
-            to={'/platform/invoices/' + row.id}
+            to={`/platform/invoices/${row.id}`}
             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-            aria-label={'View ' + (row.status === 'paid' ? 'receipt' : 'invoice') + ' ' + (row.number ?? row.id)}
+            aria-label={`View ${row.status === 'paid' ? 'receipt' : 'invoice'} ${row.number ?? row.id}`}
           >
             <Eye className="h-3.5 w-3.5" /> {row.status === 'paid' ? 'View receipt' : 'View invoice'}
           </Link>
           {row.status === 'paid' ? (
             <Link
-              to={'/platform/invoices/' + row.id + '?print=1'}
+              to={`/platform/invoices/${row.id}?print=1`}
               target="_blank"
               rel="noopener noreferrer"
               className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-              aria-label={'Print receipt ' + (row.number ?? row.id)}
+              aria-label={`Print receipt ${row.number ?? row.id}`}
             >
               <Printer className="h-3.5 w-3.5" /> Print receipt
             </Link>
@@ -398,7 +400,7 @@ export default function RestaurantDetailPage() {
             <CardTitle>Feature access</CardTitle>
             <CardDescription>
               {featureAccess.plan_name
-                ? 'Defaults come from ' + featureAccess.plan_name + '. Overrides affect pages and role permissions for this restaurant.'
+                ? `Defaults come from ${featureAccess.plan_name}. Overrides affect pages and role permissions for this restaurant.`
                 : 'No active plan is assigned. Enable only the features this restaurant should access.'}
             </CardDescription>
           </div>
@@ -420,7 +422,7 @@ export default function RestaurantDetailPage() {
                   setFeatureOverride(feature.key, enabled === feature.plan_enabled ? null : enabled)
                 }
                 label={feature.label}
-                description={feature.description + ' Plan default: ' + (feature.plan_enabled ? 'included' : 'not included') + '.'}
+                description={`${feature.description} Plan default: ${feature.plan_enabled ? 'included' : 'not included'}.`}
                 disabled={updateFeatureAccess.isPending}
               />
               {feature.override !== null ? (
@@ -448,14 +450,22 @@ export default function RestaurantDetailPage() {
               <CardDescription>Current plan and billing period for this restaurant.</CardDescription>
             </div>
             {subscription ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => renew.mutate(subscription.id)}
-                loading={renew.isPending}
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Renew
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to={`/platform/subscriptions/${subscription.id}`}
+                  className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                >
+                  Manage subscription
+                </Link>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => renew.mutate(subscription.id)}
+                  loading={renew.isPending}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Renewal invoice
+                </Button>
+              </div>
             ) : null}
           </CardHeader>
           <CardContent>

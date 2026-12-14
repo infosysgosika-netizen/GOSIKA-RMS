@@ -93,6 +93,7 @@ class ProrationCalculatorService
             'promo_applied' => $promoApplied,
             'promo_label' => $promoApplied ? $targetPlan->promo_label : null,
             'unused_credit' => $unusedCredit,
+            'proration_credit' => $unusedCredit,
             'discount_amount' => 0.0,
             'subtotal' => $subtotal,
             'tax_percent' => $taxPercent,

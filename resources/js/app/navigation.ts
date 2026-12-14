@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   Settings,
   CreditCard,
-  Bell,
   Store,
   BadgeDollarSign,
   ChartNoAxesCombined,
@@ -31,7 +30,7 @@ import {
   Layers3,
   ReceiptText,
 } from 'lucide-react'
-import { PERMISSIONS } from '@/lib/permissions'
+import { PERMISSIONS, PLATFORM_PERMISSIONS } from '@/lib/permissions'
 
 export interface NavItem {
   label: string
@@ -107,20 +106,24 @@ export const platformNav: NavGroup[] = [
   {
     label: 'Platform',
     items: [
-      { label: 'Dashboard', to: '/platform', icon: LayoutDashboard, end: true },
-      { label: 'Restaurants', to: '/platform/restaurants', icon: Store },
-      { label: 'Subscriptions', to: '/platform/subscriptions', icon: CreditCard },
-      { label: 'Plans', to: '/platform/plans', icon: Layers3 },
-      { label: 'Payments', to: '/platform/payments', icon: BadgeDollarSign },
-      { label: 'Analytics', to: '/platform/analytics', icon: ChartNoAxesCombined },
+      { label: 'Dashboard', to: '/platform', icon: LayoutDashboard, permission: PLATFORM_PERMISSIONS.DASHBOARD_VIEW, end: true },
+      { label: 'Billing Overview', to: '/platform/billing', icon: Wallet, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
+      { label: 'Restaurants', to: '/platform/restaurants', icon: Store, permission: PLATFORM_PERMISSIONS.RESTAURANTS_VIEW },
+      { label: 'Subscriptions', to: '/platform/subscriptions', icon: CreditCard, permission: PLATFORM_PERMISSIONS.SUBSCRIPTIONS_VIEW },
+      { label: 'Invoices', to: '/platform/invoices', icon: ReceiptText, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
+      { label: 'Plans', to: '/platform/plans', icon: Layers3, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
+      { label: 'Payments', to: '/platform/payments', icon: BadgeDollarSign, permission: PLATFORM_PERMISSIONS.PAYMENTS_VIEW },
+      { label: 'Billing Reports', to: '/platform/billing/reports', icon: BarChart3, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
+      { label: 'Analytics', to: '/platform/analytics', icon: ChartNoAxesCombined, permission: PLATFORM_PERMISSIONS.ANALYTICS_VIEW },
     ],
   },
   {
     label: 'Operations',
     items: [
-      { label: 'Support Tickets', to: '/platform/support', icon: LifeBuoy },
-      { label: 'Audit Logs', to: '/platform/audit-logs', icon: ScrollText },
-      { label: 'Platform Settings', to: '/platform/settings', icon: Settings },
+      { label: 'Support Tickets', to: '/platform/support', icon: LifeBuoy, permission: PLATFORM_PERMISSIONS.SUPPORT_VIEW },
+      { label: 'Audit Logs', to: '/platform/audit-logs', icon: ScrollText, permission: PLATFORM_PERMISSIONS.AUDIT_VIEW },
+      { label: 'Users & Roles', to: '/platform/access', icon: ShieldCheck, permission: PLATFORM_PERMISSIONS.ROLES_VIEW },
+      { label: 'Platform Settings', to: '/platform/settings', icon: Settings, permission: PLATFORM_PERMISSIONS.SETTINGS_VIEW },
     ],
   },
 ]

@@ -11,9 +11,9 @@ use App\Models\EsewaPaymentAttempt;
 use App\Models\EsewaPaymentTransaction;
 use App\Models\Order;
 use App\Models\PlatformPayment;
-use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
-use App\Models\SubscriptionPlan;
+use App\Services\Billing\BillingStatuses;
+use App\Services\Billing\SubscriptionLifecycleService;
 use App\Services\Esewa\EpayV2Gateway;
 use App\Services\Esewa\EsewaPaymentService;
 use App\Services\Esewa\IntentPaymentGateway;
@@ -355,31 +355,44 @@ class EsewaPaymentController extends Controller
                 ];
             } elseif ($locked->payable_type === SubscriptionInvoice::class) {
                 $platformPayment = PlatformPayment::query()
-                    ->where('gateway_reference', $locked->transaction_uuid)
+                    ->where(function ($query) use ($locked): void {
+                        $query->where('transaction_uuid', $locked->transaction_uuid)
+                            ->orWhere('gateway_reference', $locked->transaction_uuid);
+                    })
                     ->lockForUpdate()
                     ->firstOrFail();
                 $invoice = SubscriptionInvoice::query()
                     ->where('tenant_id', $platformPayment->tenant_id)
                     ->lockForUpdate()
                     ->findOrFail($locked->payable_id);
-                if ($invoice->status === 'paid') {
+                if ($invoice->status === BillingStatuses::INVOICE_PAID) {
                     $platformPayment->update([
-                        'status' => 'paid',
+                        'status' => BillingStatuses::PAYMENT_PAID,
                         'gateway_reference' => $gatewayReference,
+                        'transaction_uuid' => $locked->transaction_uuid,
                         'paid_at' => now(),
                     ]);
                 } else {
-                    if (abs((float) $invoice->total - (float) $locked->expected_amount) > 0.009) {
+                    $expectedPayable = (float) ($invoice->balance_due > 0 ? $invoice->balance_due : $invoice->total);
+                    if (abs($expectedPayable - (float) $locked->expected_amount) > 0.009) {
                         throw new RuntimeException('Invoice amount changed before payment settlement.');
                     }
 
                     $platformPayment->update([
-                        'status' => 'paid',
+                        'status' => BillingStatuses::PAYMENT_PAID,
                         'gateway_reference' => $gatewayReference,
+                        'transaction_uuid' => $locked->transaction_uuid,
+                        'paid_at' => now(),
+                        'payment_date' => now(),
+                    ]);
+                    $invoice->update([
+                        'amount_paid' => $invoice->total,
+                        'balance_due' => 0,
+                        'status' => BillingStatuses::INVOICE_PAID,
                         'paid_at' => now(),
                     ]);
-                    $invoice->update(['status' => 'paid', 'paid_at' => now()]);
-                    $this->activateSubscriptionFromInvoice($invoice);
+                    app(SubscriptionLifecycleService::class)->activateFromPaidInvoice($invoice, $platformPayment);
+                    app(\App\Services\Billing\BillingNotificationService::class)->notifyPaymentSuccessful($invoice, $platformPayment);
                 }
             } else {
                 throw new RuntimeException('Unsupported eSewa payment target.');
@@ -427,48 +440,6 @@ class EsewaPaymentController extends Controller
         }
     }
 
-    private function activateSubscriptionFromInvoice(SubscriptionInvoice $invoice): void
-    {
-        $items = $invoice->line_items ?? [];
-        $planId = data_get($items, '0.plan_id');
-        $cycle = data_get($items, '0.billing_cycle');
-        if (! is_numeric($planId) || ! in_array($cycle, ['monthly', 'annual'], true)) {
-            throw new RuntimeException('Invoice is missing the subscription plan details required for activation.');
-        }
-
-        $plan = SubscriptionPlan::query()->findOrFail((int) $planId);
-        $start = now();
-        $end = $cycle === 'annual' ? $start->copy()->addYear() : $start->copy()->addMonth();
-        $subscription = $invoice->subscription_id
-            ? Subscription::query()->where('tenant_id', $invoice->tenant_id)->lockForUpdate()->findOrFail($invoice->subscription_id)
-            : null;
-
-        if ($subscription) {
-            $subscription->update([
-                'subscription_plan_id' => $plan->id,
-                'status' => 'active',
-                'billing_cycle' => $cycle,
-                'amount' => $invoice->total,
-                'starts_at' => $start,
-                'ends_at' => $end,
-                'cancelled_at' => null,
-            ]);
-        } else {
-            $subscription = Subscription::query()->create([
-                'tenant_id' => $invoice->tenant_id,
-                'subscription_plan_id' => $plan->id,
-                'status' => 'active',
-                'billing_cycle' => $cycle,
-                'starts_at' => $start,
-                'ends_at' => $end,
-                'amount' => $invoice->total,
-                'currency' => $invoice->currency,
-                'auto_renew' => true,
-            ]);
-            $invoice->update(['subscription_id' => $subscription->id]);
-        }
-    }
-
     private function recordStatus(EsewaPaymentTransaction $transaction, string $status, array $response): void
     {
         DB::transaction(function () use ($transaction, $status, $response) {
@@ -476,12 +447,33 @@ class EsewaPaymentController extends Controller
             if ($locked->status === 'paid') {
                 return;
             }
+            $failureReason = $status === 'failed'
+                ? (string) ($response['verification_error'] ?? $response['status'] ?? 'Payment failed')
+                : ($status === 'canceled' ? 'Payment cancelled by user' : null);
+
             $locked->update(['status' => $status, 'gateway_response' => $response]);
             $locked->attempts()->where('transaction_uuid', $locked->transaction_uuid)->update([
                 'status' => $status,
-                'failure_reason' => $status === 'failed' ? (string) ($response['verification_error'] ?? 'Payment failed') : null,
+                'failure_reason' => $failureReason,
                 'gateway_response' => json_encode($response),
             ]);
+
+            if ($locked->payable_type === SubscriptionInvoice::class && in_array($status, ['failed', 'canceled'], true)) {
+                $mappedStatus = $status === 'canceled'
+                    ? BillingStatuses::PAYMENT_CANCELLED
+                    : BillingStatuses::PAYMENT_FAILED;
+
+                PlatformPayment::query()
+                    ->where(function ($query) use ($locked): void {
+                        $query->where('transaction_uuid', $locked->transaction_uuid)
+                            ->orWhere('gateway_reference', $locked->transaction_uuid);
+                    })
+                    ->whereIn('status', [BillingStatuses::PAYMENT_PENDING, BillingStatuses::PAYMENT_INITIATED])
+                    ->update([
+                        'status' => $mappedStatus,
+                        'failure_reason' => $failureReason,
+                    ]);
+            }
         });
     }
 

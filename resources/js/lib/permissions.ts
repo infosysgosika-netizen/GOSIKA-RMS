@@ -60,8 +60,11 @@ export const PERMISSIONS = {
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
 
 export const PLATFORM_PERMISSIONS = {
+  DASHBOARD_VIEW: 'platform.dashboard.view',
   RESTAURANTS_VIEW: 'platform.restaurants.view',
   RESTAURANTS_MANAGE: 'platform.restaurants.manage',
+  BILLING_VIEW: 'platform.billing.view',
+  BILLING_MANAGE: 'platform.billing.manage',
   SUBSCRIPTIONS_VIEW: 'platform.subscriptions.view',
   SUBSCRIPTIONS_MANAGE: 'platform.subscriptions.manage',
   PAYMENTS_VIEW: 'platform.payments.view',
@@ -72,4 +75,23 @@ export const PLATFORM_PERMISSIONS = {
   SETTINGS_VIEW: 'platform.settings.view',
   SETTINGS_MANAGE: 'platform.settings.manage',
   AUDIT_VIEW: 'platform.audit.view',
+  ROLES_VIEW: 'platform.roles.view',
+  ROLES_MANAGE: 'platform.roles.manage',
+  USERS_VIEW: 'platform.users.view',
+  USERS_MANAGE: 'platform.users.manage',
 } as const
+
+export function getPlatformHomePath(permissions: string[]): string {
+  if (permissions.includes('*') || permissions.includes(PLATFORM_PERMISSIONS.DASHBOARD_VIEW)) return '/platform'
+  if (permissions.includes(PLATFORM_PERMISSIONS.RESTAURANTS_VIEW)) return '/platform/restaurants'
+  if (permissions.includes(PLATFORM_PERMISSIONS.SUBSCRIPTIONS_VIEW)) return '/platform/subscriptions'
+  if (permissions.includes(PLATFORM_PERMISSIONS.BILLING_VIEW)) return '/platform/billing'
+  if (permissions.includes(PLATFORM_PERMISSIONS.PAYMENTS_VIEW)) return '/platform/payments'
+  if (permissions.includes(PLATFORM_PERMISSIONS.SUPPORT_VIEW)) return '/platform/support'
+  if (permissions.includes(PLATFORM_PERMISSIONS.ANALYTICS_VIEW)) return '/platform/analytics'
+  if (permissions.includes(PLATFORM_PERMISSIONS.AUDIT_VIEW)) return '/platform/audit-logs'
+  if (permissions.includes(PLATFORM_PERMISSIONS.ROLES_VIEW)) return '/platform/access'
+  if (permissions.includes(PLATFORM_PERMISSIONS.SETTINGS_VIEW)) return '/platform/settings'
+
+  return '/account'
+}

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { authApi } from '@/modules/auth/api'
 import { useAuthStore } from '@/stores/auth-store'
 import { normalizeApiError } from '@/lib/api/client'
+import { getPlatformHomePath } from '@/lib/permissions'
 
 export function useLogin() {
   const setAuth = useAuthStore((s) => s.setAuth)
@@ -17,7 +18,9 @@ export function useLogin() {
       setAuth(data.token, data.user)
       queryClient.clear()
       toast.success(`Welcome back, ${data.user.name.split(' ')[0]}`)
-      const target = data.user.is_platform_admin ? '/platform' : '/app'
+      const target = data.user.is_platform_admin
+        ? getPlatformHomePath(data.user.permissions)
+        : '/app'
       const from = (window.history.state?.usr?.from as string | undefined) ?? target
       navigate(from, { replace: true })
     },

@@ -14,15 +14,25 @@ import ResetPasswordPage from '@/modules/auth/pages/ResetPasswordPage'
 
 // Platform portal
 import PlatformDashboardPage from '@/modules/platform/pages/PlatformDashboardPage'
+import PlatformBillingDashboardPage from '@/modules/platform/pages/PlatformBillingDashboardPage'
+import PlatformBillingReportsPage from '@/modules/platform/pages/PlatformBillingReportsPage'
+import PlatformBillingSettingsPage from '@/modules/platform/pages/PlatformBillingSettingsPage'
+import PlatformPaymentGatewaysPage from '@/modules/platform/pages/PlatformPaymentGatewaysPage'
 import RestaurantsPage from '@/modules/platform/pages/RestaurantsPage'
 import RestaurantDetailPage from '@/modules/platform/pages/RestaurantDetailPage'
 import SubscriptionsPage from '@/modules/platform/pages/SubscriptionsPage'
+import SubscriptionDetailPage from '@/modules/platform/pages/SubscriptionDetailPage'
+import PlatformInvoicesPage from '@/modules/platform/pages/PlatformInvoicesPage'
+import PlatformInvoiceDetailPage from '@/modules/platform/pages/PlatformInvoiceDetailPage'
 import PlansPage from '@/modules/platform/pages/PlansPage'
 import PlatformPaymentsPage from '@/modules/platform/pages/PlatformPaymentsPage'
+import PlatformPaymentDetailPage from '@/modules/platform/pages/PlatformPaymentDetailPage'
 import PlatformAnalyticsPage from '@/modules/platform/pages/PlatformAnalyticsPage'
 import SupportPage from '@/modules/platform/pages/SupportPage'
 import PlatformSettingsPage from '@/modules/platform/pages/PlatformSettingsPage'
 import AuditLogsPage from '@/modules/platform/pages/AuditLogsPage'
+import PlatformAccessPage from '@/modules/platform/pages/PlatformAccessPage'
+import AccountSecurityPage from '@/modules/auth/pages/AccountSecurityPage'
 
 // Restaurant portal
 import DashboardPage from '@/modules/dashboard/pages/DashboardPage'
@@ -46,6 +56,11 @@ import ShiftsPage from '@/modules/payments/pages/ShiftsPage'
 import ReportsPage from '@/modules/reports/pages/ReportsPage'
 import SettingsPage from '@/modules/settings/pages/SettingsPage'
 import BillingPage from '@/modules/subscriptions/pages/BillingPage'
+import BillingInvoicesPage from '@/modules/subscriptions/pages/BillingInvoicesPage'
+import BillingInvoiceDetailPage from '@/modules/subscriptions/pages/BillingInvoiceDetailPage'
+import BillingPaymentsPage from '@/modules/subscriptions/pages/BillingPaymentsPage'
+import BillingHistoryPage from '@/modules/subscriptions/pages/BillingHistoryPage'
+import BillingProfilePage from '@/modules/subscriptions/pages/BillingProfilePage'
 import NotificationsPage from '@/modules/notifications/pages/NotificationsPage'
 
 // Operations
@@ -85,16 +100,26 @@ export const router = createBrowserRouter([
               {
                 element: <PlatformLayout />,
                 children: [
+                  { path: '/account', element: <AccountSecurityPage /> },
                   { path: '/platform', element: <PlatformDashboardPage /> },
+                  { path: '/platform/billing', element: <PlatformBillingDashboardPage /> },
+                  { path: '/platform/billing/reports', element: <PlatformBillingReportsPage /> },
                   { path: '/platform/restaurants', element: <RestaurantsPage /> },
                   { path: '/platform/restaurants/:id', element: <RestaurantDetailPage /> },
                   { path: '/platform/subscriptions', element: <SubscriptionsPage /> },
+                  { path: '/platform/subscriptions/:id', element: <SubscriptionDetailPage /> },
+                  { path: '/platform/invoices', element: <PlatformInvoicesPage /> },
+                  { path: '/platform/invoices/:id', element: <PlatformInvoiceDetailPage /> },
                   { path: '/platform/plans', element: <PlansPage /> },
                   { path: '/platform/payments', element: <PlatformPaymentsPage /> },
+                  { path: '/platform/payments/:id', element: <PlatformPaymentDetailPage /> },
                   { path: '/platform/analytics', element: <PlatformAnalyticsPage /> },
                   { path: '/platform/support', element: <SupportPage /> },
                   { path: '/platform/settings', element: <PlatformSettingsPage /> },
+                  { path: '/platform/settings/payment-gateways', element: <PlatformPaymentGatewaysPage /> },
+                  { path: '/platform/settings/billing', element: <PlatformBillingSettingsPage /> },
                   { path: '/platform/audit-logs', element: <AuditLogsPage /> },
+                  { path: '/platform/access', element: <PlatformAccessPage /> },
                 ],
               },
             ],
@@ -110,6 +135,7 @@ export const router = createBrowserRouter([
               {
                 element: <AppLayout />,
                 children: [
+                  { path: '/account', element: <AccountSecurityPage /> },
                   { path: '/app', element: <DashboardPage /> },
                   { path: '/app/branches', element: <BranchesPage /> },
                   { path: '/app/staff', element: <StaffPage /> },
@@ -131,6 +157,11 @@ export const router = createBrowserRouter([
                   { path: '/app/reports', element: <ReportsPage /> },
                   { path: '/app/settings', element: <SettingsPage /> },
                   { path: '/app/billing', element: <BillingPage /> },
+                  { path: '/app/billing/invoices', element: <BillingInvoicesPage /> },
+                  { path: '/app/billing/invoices/:id', element: <BillingInvoiceDetailPage /> },
+                  { path: '/app/billing/payments', element: <BillingPaymentsPage /> },
+                  { path: '/app/billing/history', element: <BillingHistoryPage /> },
+                  { path: '/app/billing/profile', element: <BillingProfilePage /> },
                   { path: '/app/notifications', element: <NotificationsPage /> },
                 ],
               },

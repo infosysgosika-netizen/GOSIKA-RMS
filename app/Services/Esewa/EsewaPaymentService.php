@@ -50,6 +50,17 @@ class EsewaPaymentService
         ];
 
         return DB::transaction(function () use ($configuration, $ownerType, $ownerId, $payableType, $payableId, $flow, $amount, $currency, $uuid, $snapshot) {
+            $attemptNumber = EsewaPaymentTransaction::query()
+                ->where('payable_type', $payableType)
+                ->where('payable_id', $payableId)
+                ->where('payment_owner_type', $ownerType)
+                ->when(
+                    $ownerId !== null,
+                    fn ($query) => $query->where('payment_owner_id', $ownerId),
+                    fn ($query) => $query->whereNull('payment_owner_id'),
+                )
+                ->count() + 1;
+
             $transaction = EsewaPaymentTransaction::query()->create([
                 'configuration_id' => $configuration->id,
                 'payment_owner_type' => $ownerType,
@@ -64,12 +75,6 @@ class EsewaPaymentService
                 'status' => 'pending',
                 'credential_snapshot' => $snapshot,
             ]);
-
-            $attemptNumber = EsewaPaymentTransaction::query()
-                ->where('payable_type', $payableType)
-                ->where('payable_id', $payableId)
-                ->where('payment_owner_type', $ownerType)
-                ->count();
 
             $transaction->attempts()->create([
                 'attempt_number' => $attemptNumber,
@@ -209,6 +214,62 @@ class EsewaPaymentService
         }
 
         return $data;
+    }
+
+    public function verifyTransaction(EsewaPaymentTransaction $transaction): array
+    {
+        $snapshot = $transaction->credential_snapshot;
+
+        if ($transaction->gateway_flow === 'epay') {
+            $raw = $this->epay->checkStatus(
+                $snapshot['environment'],
+                $snapshot['product_code'],
+                $transaction->transaction_uuid,
+                number_format((float) $transaction->expected_amount, 2, '.', ''),
+            );
+            $gatewayStatus = (string) ($raw['status'] ?? '');
+            $normalized = match ($gatewayStatus) {
+                'COMPLETE' => 'paid',
+                'PENDING', 'AMBIGUOUS' => 'pending',
+                'FULL_REFUND', 'PARTIAL_REFUND' => 'refunded',
+                'CANCELED', 'NOT_FOUND' => 'failed',
+                default => 'failed',
+            };
+
+            return [
+                'flow' => 'epay',
+                'status' => $normalized,
+                'gateway_status' => $gatewayStatus,
+                'gateway_reference' => $raw['ref_id'] ?? null,
+                'raw' => $raw,
+            ];
+        }
+
+        if ($transaction->gateway_flow === 'intent') {
+            if (! $transaction->booking_id || ! $transaction->correlation_id) {
+                throw new RuntimeException('Intent transaction is missing booking_id or correlation_id.');
+            }
+
+            $raw = $this->intentStatus($transaction);
+            $gatewayStatus = (string) ($raw['status'] ?? '');
+            $normalized = match ($gatewayStatus) {
+                'SUCCESS' => 'paid',
+                'BOOKED', 'PENDING' => 'pending',
+                'REVERTED' => 'refunded',
+                'FAILED', 'CANCELED' => 'failed',
+                default => 'failed',
+            };
+
+            return [
+                'flow' => 'intent',
+                'status' => $normalized,
+                'gateway_status' => $gatewayStatus,
+                'gateway_reference' => $raw['reference_id'] ?? $raw['ref_id'] ?? null,
+                'raw' => $raw,
+            ];
+        }
+
+        throw new RuntimeException("Unsupported eSewa gateway flow: {$transaction->gateway_flow}");
     }
 
     public function attempt(EsewaPaymentTransaction $transaction): EsewaPaymentAttempt

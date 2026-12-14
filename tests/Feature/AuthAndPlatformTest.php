@@ -12,6 +12,8 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -214,5 +216,116 @@ class AuthAndPlatformTest extends TestCase
 
         $tenant = Tenant::query()->findOrFail($tenantId);
         $this->assertSame('active', $tenant->status);
+    }
+
+    public function test_signed_in_user_can_manage_profile_and_email_change_requires_password(): void
+    {
+        $user = User::query()->where('email', 'owner@spicegarden.test')->firstOrFail();
+        Sanctum::actingAs($user);
+
+        $this->patchJson('/api/v1/auth/profile', [
+            'name' => 'Aarav Updated',
+            'email' => 'aarav.updated@spicegarden.test',
+            'phone' => '+977-9801234567',
+            'avatar_url' => null,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('current_password');
+
+        $this->patchJson('/api/v1/auth/profile', [
+            'name' => 'Aarav Updated',
+            'email' => 'aarav.updated@spicegarden.test',
+            'phone' => '+977-9801234567',
+            'avatar_url' => null,
+            'current_password' => 'Password123!',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Aarav Updated')
+            ->assertJsonPath('data.email', 'aarav.updated@spicegarden.test');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => 'aarav.updated@spicegarden.test',
+            'phone' => '+977-9801234567',
+            'email_verified_at' => null,
+        ]);
+    }
+
+    public function test_user_can_upload_own_avatar(): void
+    {
+        Storage::fake('public');
+        $user = User::query()->where('email', 'admin@gosika.test')->firstOrFail();
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/v1/auth/profile/avatar', [
+            'file' => UploadedFile::fake()->image('profile.png'),
+        ]);
+
+        $response->assertCreated()->assertJsonStructure(['data' => ['path', 'url']]);
+        Storage::disk('public')->assertExists($response->json('data.path'));
+    }
+
+    public function test_user_can_change_password_and_revoke_other_sessions(): void
+    {
+        $user = User::query()->where('email', 'admin@gosika.test')->firstOrFail();
+        $currentToken = $user->createToken('current-session');
+        $otherToken = $user->createToken('other-session')->accessToken;
+
+        $this->withToken($currentToken->plainTextToken)
+            ->putJson('/api/v1/auth/password', [
+                'current_password' => 'incorrect',
+                'password' => 'NewPassword123!',
+                'password_confirmation' => 'NewPassword123!',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('current_password');
+
+        $this->withToken($currentToken->plainTextToken)
+            ->putJson('/api/v1/auth/password', [
+                'current_password' => 'Password123!',
+                'password' => 'NewPassword123!',
+                'password_confirmation' => 'NewPassword123!',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.message', 'Password changed successfully.');
+
+        $this->assertTrue(Hash::check('NewPassword123!', $user->refresh()->password));
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $currentToken->accessToken->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $otherToken->id]);
+    }
+
+    public function test_platform_role_assignment_restricts_admin_permissions(): void
+    {
+        $admin = User::query()->where('email', 'admin@gosika.test')->firstOrFail();
+        $restrictedAdmin = User::factory()->create([
+            'email' => 'restricted-admin@gosika.test',
+            'is_platform_admin' => true,
+        ]);
+        Sanctum::actingAs($admin);
+
+        $role = $this->postJson('/api/v1/platform/roles', [
+            'name' => 'Dashboard Reviewer',
+            'permissions' => ['platform.dashboard.view', 'platform.users.view'],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.slug', 'dashboard-reviewer')
+            ->json('data');
+
+        $this->patchJson("/api/v1/platform/users/{$restrictedAdmin->id}/roles", [
+            'roles' => [$role['id']],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.roles_configured', true);
+
+        $restrictedAdmin->refresh();
+        $this->assertSame(
+            ['platform.dashboard.view', 'platform.users.view'],
+            $restrictedAdmin->permissionKeys(),
+        );
+
+        Sanctum::actingAs($restrictedAdmin);
+        $this->getJson('/api/v1/platform/dashboard')->assertOk();
+        $this->getJson('/api/v1/platform/restaurants')->assertForbidden();
+        $this->getJson('/api/v1/platform/roles')->assertForbidden();
     }
 }

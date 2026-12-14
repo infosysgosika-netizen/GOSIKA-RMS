@@ -1,4 +1,4 @@
-import { Check, Pencil, Trash2, Users } from 'lucide-react'
+import { Archive, Check, Copy, Pencil, Trash2, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -26,10 +26,14 @@ export function PlanCard({
   plan,
   onEdit,
   onDelete,
+  onDuplicate,
+  onArchive,
 }: {
   plan: SubscriptionPlan
   onEdit: (plan: SubscriptionPlan) => void
   onDelete: (plan: SubscriptionPlan) => void
+  onDuplicate?: (plan: SubscriptionPlan) => void
+  onArchive?: (plan: SubscriptionPlan) => void
 }) {
   const features = featureList(plan.features)
 
@@ -111,6 +115,16 @@ export function PlanCard({
       </div>
 
       <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+        {onDuplicate ? (
+          <Button variant="ghost" size="sm" onClick={() => onDuplicate(plan)} title={`Duplicate ${plan.name}`}>
+            <Copy className="h-3.5 w-3.5" /> Duplicate
+          </Button>
+        ) : null}
+        {onArchive ? (
+          <Button variant="ghost" size="sm" onClick={() => onArchive(plan)} title={`Archive ${plan.name}`}>
+            <Archive className="h-3.5 w-3.5" /> Archive
+          </Button>
+        ) : null}
         <Button variant="secondary" size="sm" onClick={() => onEdit(plan)}>
           <Pencil className="h-3.5 w-3.5" /> Edit
         </Button>

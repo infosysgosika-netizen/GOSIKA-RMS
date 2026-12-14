@@ -19,6 +19,8 @@ Route::delete('/branches/{id}', [BranchController::class, 'destroy'])->middlewar
 Route::get('/staff', [StaffController::class, 'index'])->middleware('permission:staff.view');
 Route::post('/staff', [StaffController::class, 'store'])->middleware('permission:staff.manage');
 Route::patch('/staff/{id}', [StaffController::class, 'update'])->middleware('permission:staff.manage');
+Route::post('/staff/{id}/password-reset', [StaffController::class, 'sendPasswordResetLink'])
+    ->middleware(['permission:staff.manage', 'throttle:5,1']);
 Route::delete('/staff/{id}', [StaffController::class, 'destroy'])->middleware('permission:staff.manage');
 
 Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.view');

@@ -47,7 +47,6 @@ export const useAuthStore = create<AuthState>()(
       hasPermission: (permission) => {
         const { user } = get()
         if (!user) return false
-        if (user.is_platform_admin) return true
         if (user.permissions?.includes('*')) return true
         const required = Array.isArray(permission) ? permission : [permission]
         return required.some((p) => user.permissions?.includes(p))

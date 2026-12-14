@@ -5,16 +5,19 @@ import { platformNav } from '@/app/navigation'
 import { Link } from 'react-router-dom'
 import { Activity, ShieldCheck } from 'lucide-react'
 import { useUiStore } from '@/stores/ui-store'
+import { useAuthStore } from '@/stores/auth-store'
+import { getPlatformHomePath } from '@/lib/permissions'
 
 export function PlatformLayout() {
   const theme = useUiStore((s) => s.theme)
+  const permissions = useAuthStore((s) => s.user?.permissions ?? [])
 
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar
         groups={platformNav}
         variant={theme === 'dark' ? 'dark' : 'light'}
-        homeTo="/platform"
+        homeTo={getPlatformHomePath(permissions)}
         footer={
           <div className={theme === 'dark' ? 'rounded-xl border border-white/10 bg-white/5 p-3.5' : 'rounded-xl border border-line bg-canvas p-3.5'}>
             <p className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] ${theme === 'dark' ? 'text-lime' : 'text-forest'}`}>

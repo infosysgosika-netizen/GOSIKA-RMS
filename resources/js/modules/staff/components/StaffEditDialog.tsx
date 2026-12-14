@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, type Resolver } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { KeyRound } from 'lucide-react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, Switch } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
 import { ImageUploadField } from '@/components/media/ImageUploadField'
@@ -70,6 +71,15 @@ export function StaffEditDialog({ open, onOpenChange, staff }: Props) {
     },
   })
 
+  const passwordResetMutation = useMutation({
+    mutationFn: () => {
+      if (!staff) throw new Error('No staff selected')
+      return staffApi.sendPasswordReset(staff.id)
+    },
+    onSuccess: ({ email }) => toast.success(`Password reset link sent to ${email}`),
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
   const toggle = <T extends string | number>(field: 'roles' | 'branches', value: T) => {
     const current = form.getValues(field) as T[]
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value]
@@ -124,6 +134,22 @@ export function StaffEditDialog({ open, onOpenChange, staff }: Props) {
               ))}
             </div>
           </FormField>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-[#FBFCFA] p-4">
+            <div>
+              <p className="text-sm font-medium text-ink">Password management</p>
+              <p className="text-xs text-muted">Send a secure password reset link to this staff member.</p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={passwordResetMutation.isPending}
+              disabled={!staff || !staff.is_active}
+              onClick={() => passwordResetMutation.mutate()}
+            >
+              <KeyRound className="h-4 w-4" /> Send reset link
+            </Button>
+          </div>
           <div className="rounded-lg border border-line bg-[#FBFCFA] p-4">
             <Switch checked={form.watch('is_active')} onChange={(checked) => form.setValue('is_active', checked, { shouldDirty: true })} label="Account active" description="Inactive staff cannot sign in or be assigned to operations." />
           </div>

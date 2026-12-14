@@ -9,13 +9,17 @@ use App\Models\Branch;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\Presenters;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -73,6 +77,87 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return ApiResponse::success($this->presentUser($request->user()->load('tenant', 'branches', 'roles.permissions')));
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'avatar_url' => ['nullable', 'string', 'max:500'],
+            'current_password' => ['nullable', 'string'],
+        ]);
+
+        if ($validated['email'] !== $user->email) {
+            if (! Hash::check($validated['current_password'] ?? '', $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Enter your current password to change your email address.'],
+                ]);
+            }
+            $validated['email_verified_at'] = null;
+        }
+
+        $fields = collect($validated)->only(['name', 'email', 'phone', 'email_verified_at'])->all();
+        if (array_key_exists('avatar_url', $validated)) {
+            $fields['avatar_path'] = $validated['avatar_url']
+                ? Presenters::normalizeMediaPath($validated['avatar_url'])
+                : null;
+        }
+
+        $user->forceFill($fields)->save();
+        AuditLogger::log('auth.profile_updated', 'Updated account profile', $user, [], $request);
+
+        return ApiResponse::success($this->presentUser($user->refresh()));
+    }
+
+    public function uploadAvatar(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:4096'],
+        ]);
+        $user = $request->user();
+        $file = $validated['file'];
+        $extension = strtolower((string) $file->extension());
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            return ApiResponse::error('Upload a JPEG, PNG, WebP or GIF image.', 422);
+        }
+
+        $path = $file->storeAs(
+            "users/{$user->id}/avatars",
+            Str::uuid()->toString().'.'.$extension,
+            'public',
+        );
+
+        return ApiResponse::created([
+            'path' => $path,
+            'url' => Storage::disk('public')->url($path),
+        ], 'Profile photo uploaded.');
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+        $user = $request->user();
+
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['The current password is incorrect.'],
+            ]);
+        }
+
+        $user->forceFill(['password' => Hash::make($validated['password'])])->save();
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken instanceof PersonalAccessToken) {
+            $user->tokens()->where('id', '!=', $currentToken->getKey())->delete();
+        }
+        AuditLogger::log('auth.password_changed', 'Changed account password', $user, [], $request);
+
+        return ApiResponse::success(['message' => 'Password changed successfully.']);
     }
 
     public function forgotPassword(Request $request): JsonResponse
@@ -170,7 +255,9 @@ class AuthController extends Controller
                 'slug' => $branch->slug,
                 'is_active' => (bool) $branch->is_active,
             ])->values(),
-            'roles' => $user->roles->pluck('slug')->values(),
+            'roles' => ($user->is_platform_admin ? $user->platformRoles : $user->roles)
+                ->pluck('slug')
+                ->values(),
             'permissions' => $user->permissionKeys(),
             'active_branch_id' => $activeBranchId,
         ];

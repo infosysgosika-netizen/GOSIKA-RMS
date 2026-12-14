@@ -58,6 +58,24 @@ export default function PlansPage() {
     onError: (error) => toast.error(normalizeApiError(error).message),
   })
 
+  const duplicate = useMutation({
+    mutationFn: (id: number) => platformApi.duplicatePlan(id),
+    onSuccess: (plan) => {
+      toast.success(`Duplicated as ${plan.name}`)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const archive = useMutation({
+    mutationFn: (id: number) => platformApi.archivePlan(id),
+    onSuccess: (plan) => {
+      toast.success(`${plan.name} archived`)
+      invalidate()
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
   const data = plans.data ?? []
   const subscriberTotal = data.reduce((sum, plan) => sum + (plan.subscribers_count ?? 0), 0)
 
@@ -129,6 +147,8 @@ export default function PlansPage() {
                 setFormOpen(true)
               }}
               onDelete={(value) => setDeleteTarget(value)}
+              onDuplicate={(value) => duplicate.mutate(value.id)}
+              onArchive={(value) => archive.mutate(value.id)}
             />
           ))}
         </div>

@@ -6,10 +6,12 @@ namespace App\Services;
 
 use App\Models\Branch;
 use App\Models\Permission;
+use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Billing\BillingStatuses;
 use App\Support\PlanFeatureCatalog;
 use Illuminate\Validation\ValidationException;
 
@@ -20,11 +22,60 @@ class PlanEntitlementService
 {
     public function activeSubscription(Tenant $tenant): ?Subscription
     {
-        return $tenant->subscriptions()
+        $now = now();
+        $allowGrace = $this->allowsGraceAccess();
+
+        $subscription = $tenant->subscriptions()
             ->with('plan.features')
-            ->whereIn('status', ['active', 'trialing'])
+            ->whereIn('status', [
+                BillingStatuses::SUBSCRIPTION_ACTIVE,
+                BillingStatuses::SUBSCRIPTION_TRIALING,
+                BillingStatuses::SUBSCRIPTION_PAST_DUE,
+                BillingStatuses::SUBSCRIPTION_GRACE_PERIOD,
+            ])
             ->latest('starts_at')
             ->first();
+
+        if (! $subscription) {
+            return null;
+        }
+
+        if (in_array($subscription->status, [
+            BillingStatuses::SUBSCRIPTION_PAST_DUE,
+            BillingStatuses::SUBSCRIPTION_GRACE_PERIOD,
+        ], true)) {
+            if (! $allowGrace || ! $subscription->grace_ends_at || $subscription->grace_ends_at->lte($now)) {
+                return null;
+            }
+
+            return $subscription;
+        }
+
+        // Active or trialing: must not be past ends_at unless within an allowed grace window
+        if ($subscription->ends_at && $subscription->ends_at->lte($now)) {
+            if ($allowGrace && $subscription->grace_ends_at && $subscription->grace_ends_at->gt($now)) {
+                return $subscription;
+            }
+
+            return null;
+        }
+
+        return $subscription;
+    }
+
+    private function allowsGraceAccess(): bool
+    {
+        $defaults = PlatformSetting::query()->where('key', 'section_subscription_defaults')->first()?->value;
+        if (is_array($defaults) && isset($defaults['expiry_access_policy'])) {
+            return ! in_array((string) $defaults['expiry_access_policy'], ['block_immediately', 'suspend_immediately'], true);
+        }
+
+        $legacy = PlatformSetting::query()->where('key', 'expiry_access_policy')->first()?->value;
+        if (is_string($legacy)) {
+            return ! in_array($legacy, ['block_immediately', 'suspend_immediately'], true);
+        }
+
+        return true;
     }
 
     public function currentPlan(Tenant $tenant): ?SubscriptionPlan

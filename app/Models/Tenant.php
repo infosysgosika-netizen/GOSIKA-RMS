@@ -14,7 +14,9 @@ class Tenant extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'uuid', 'name', 'slug', 'owner_name', 'owner_email', 'phone', 'address',
+        'uuid', 'name', 'slug', 'owner_name', 'owner_email',
+        'billing_name', 'billing_email', 'billing_phone', 'billing_address', 'tax_number',
+        'phone', 'address',
         'city', 'country', 'logo_path', 'currency', 'timezone', 'status',
         'trial_ends_at', 'approved_at', 'suspended_at', 'suspension_reason', 'settings',
     ];
@@ -70,6 +72,26 @@ class Tenant extends Model
     public function payments()
     {
         return $this->hasMany(PlatformPayment::class);
+    }
+
+    public function subscriptionHistories()
+    {
+        return $this->hasMany(SubscriptionHistory::class);
+    }
+
+    public function subscriptionChangeRequests()
+    {
+        return $this->hasMany(SubscriptionChangeRequest::class);
+    }
+
+    public function creditNotes()
+    {
+        return $this->hasMany(CreditNote::class);
+    }
+
+    public function billingNotifications()
+    {
+        return $this->hasMany(BillingNotification::class);
     }
 
     public function auditLogs()

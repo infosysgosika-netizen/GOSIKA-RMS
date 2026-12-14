@@ -212,11 +212,16 @@ export default function SubscriptionsPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuLabel>Manage</DropdownMenuLabel>
+              <DropdownMenuItem asChild>
+                <Link to={`/platform/subscriptions/${row.id}`}>
+                  <CreditCard className="h-4 w-4" /> View details
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => renew.mutate(row.id)}
                 disabled={closed || (renew.isPending && renew.variables === row.id)}
               >
-                <RefreshCw className="h-4 w-4" /> Renew subscription
+                <RefreshCw className="h-4 w-4" /> Generate renewal invoice
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setChangeTarget(row)} disabled={closed}>
                 <Repeat className="h-4 w-4" /> Change plan

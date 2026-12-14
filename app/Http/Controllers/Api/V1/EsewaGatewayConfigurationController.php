@@ -116,6 +116,26 @@ class EsewaGatewayConfigurationController extends Controller
         }
         $configuration->save();
 
+        AuditLogger::log(
+            'esewa.config_updated',
+            'Updated eSewa gateway configuration',
+            $configuration,
+            [
+                'owner_type' => $ownerType,
+                'owner_id' => $ownerId,
+                'environment' => $configuration->environment,
+                'product_code' => $configuration->product_code,
+                'intent_product_code' => $configuration->intent_product_code,
+                'enabled' => (bool) $configuration->enabled,
+                'epay_enabled' => (bool) $configuration->epay_enabled,
+                'intent_enabled' => (bool) $configuration->intent_enabled,
+                'credentials_changed' => $credentialsChanged,
+                'epay_secret_updated' => is_string($epaySecret) && trim($epaySecret) !== '',
+                'intent_access_key_updated' => is_string($intentKey) && trim($intentKey) !== '',
+            ],
+            $request,
+        );
+
         return ApiResponse::success($this->present($configuration), 'eSewa settings saved.');
     }
 

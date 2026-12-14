@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -143,6 +144,23 @@ class StaffController extends Controller
         AuditLogger::log('staff.deactivated', "Deactivated staff {$staff->email}", $staff, [], $request);
 
         return ApiResponse::success(['message' => 'Staff account deactivated.']);
+    }
+
+    public function sendPasswordResetLink(Request $request, int $id): JsonResponse
+    {
+        $staff = User::query()->where('tenant_id', (int) app('currentTenantId'))->findOrFail($id);
+        if ($staff->id === $request->user()->id) {
+            return ApiResponse::error('Use your account security page to change your own password.', 422);
+        }
+
+        $status = Password::sendResetLink(['email' => $staff->email]);
+        if ($status !== Password::RESET_LINK_SENT) {
+            return ApiResponse::error(__($status), 422);
+        }
+
+        AuditLogger::log('staff.password_reset_requested', "Sent password reset link to {$staff->email}", $staff, [], $request);
+
+        return ApiResponse::success(['email' => $staff->email], 'Password reset link sent.');
     }
 
     private function syncRolesAndBranches(User $user, int $tenantId, ?array $roleSlugs, ?array $branchIds): void

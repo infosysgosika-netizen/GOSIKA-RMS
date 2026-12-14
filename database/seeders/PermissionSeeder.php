@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Permission;
+use App\Support\PlatformPermissionCatalog;
 use Illuminate\Database\Seeder;
 
 class PermissionSeeder extends Seeder
@@ -55,7 +56,7 @@ class PermissionSeeder extends Seeder
             ['audit.view', 'View audit logs', 'Audit'],
         ];
 
-        foreach ($permissions as [$key, $label, $group]) {
+        foreach (array_merge($permissions, PlatformPermissionCatalog::all()) as [$key, $label, $group]) {
             Permission::query()->updateOrCreate(['key' => $key], ['label' => $label, 'group' => $group]);
         }
     }

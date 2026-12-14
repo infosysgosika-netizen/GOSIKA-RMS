@@ -122,8 +122,8 @@ export function Topbar({ variant = 'light', context = 'restaurant' }: TopbarProp
             <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link to={context === 'platform' ? '/platform/settings' : '/app/settings'}>
-                <UserIcon className="h-4 w-4" /> Profile
+              <Link to="/account">
+                <UserIcon className="h-4 w-4" /> Profile & security
               </Link>
             </DropdownMenuItem>
             {context === 'restaurant' ? (
