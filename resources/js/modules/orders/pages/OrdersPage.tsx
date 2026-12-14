@@ -410,6 +410,109 @@ export default function OrdersPage() {
     },
   ]
 
+  const renderMobileCard = (order: Order) => {
+    const nextStatuses = ORDER_NEXT_STATUS[order.status] ?? []
+    const statusControl =
+      canUpdate && nextStatuses.length > 0 ? (
+        <div onClick={(event) => event.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 px-2">
+                <StatusBadge status={order.status} />
+                <ChevronDown className="h-3.5 w-3.5 text-muted" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Update status</DropdownMenuLabel>
+              {nextStatuses.map((next) => (
+                <DropdownMenuItem
+                  key={next}
+                  disabled={statusMutation.isPending}
+                  onSelect={() => statusMutation.mutate({ id: order.id, next })}
+                >
+                  <ArrowRight className="h-4 w-4 text-muted" /> {titleCase(next)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : (
+        <StatusBadge status={order.status} />
+      )
+
+    return (
+      <div className="min-w-0 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="break-all font-mono text-[12px] font-semibold leading-4 text-ink">
+              {order.order_number}
+            </p>
+            <p className="mt-1 text-[11px] text-muted">
+              {order.items_count ?? order.items?.length ?? 0} items
+              {order.table ? ` · Table ${order.table.number}` : ''}
+            </p>
+          </div>
+          {statusControl}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 border-y border-line py-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Total</p>
+            <p className="mt-1 break-words text-[13px] font-semibold tabular-nums text-ink">
+              {formatCurrency(order.total, currency)}
+            </p>
+            <p className="mt-0.5 text-[10px] text-muted">
+              Paid {formatCurrency(order.paid_amount, currency)}
+            </p>
+          </div>
+          <div className="min-w-0 text-right">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Payment</p>
+            <div className="mt-1 flex justify-end">
+              <StatusBadge status={order.payment_status} />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="max-w-[55%] truncate text-[11px] text-muted">
+            {order.customer?.name || 'Walk-in guest'}
+          </p>
+          <div className="flex flex-wrap items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+            {canProcessPayment && order.payment_status === 'unpaid' ? (
+              <Button
+                variant="accent"
+                size="sm"
+                onClick={() => setPaymentOrder(order)}
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Pay
+              </Button>
+            ) : null}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setReceiptOrderId(order.id)}
+            >
+              <Printer className="h-3.5 w-3.5" /> Receipt
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${order.order_number}`}>
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuLabel>{order.order_number}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => navigate(`/app/orders/${order.id}`)}>
+                  <Eye className="h-4 w-4 text-muted" /> View order
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="page-container">
       <PageHeader
@@ -550,6 +653,7 @@ export default function OrdersPage() {
                 onRowClick={(order) => navigate(`/app/orders/${order.id}`)}
                 sort={sort}
                 onSortChange={handleSort}
+                mobileCard={renderMobileCard}
                 emptyTitle={hasFilters ? 'No orders match these filters' : 'No orders yet'}
                 emptyDescription={
                   hasFilters

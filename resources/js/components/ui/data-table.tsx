@@ -35,6 +35,7 @@ interface DataTableProps<T> {
   footer?: React.ReactNode
   dense?: boolean
   className?: string
+  mobileCard?: (row: T) => React.ReactNode
 }
 
 const HIDE_CLASS: Record<NonNullable<Column<unknown>['hideBelow']>, string> = {
@@ -65,6 +66,7 @@ export function DataTable<T>({
   footer,
   dense,
   className,
+  mobileCard,
 }: DataTableProps<T>) {
   if (loading) {
     return (
@@ -88,8 +90,37 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('w-full overflow-x-auto', className)}>
-      <table className="data-table">
+    <div className={cn('w-full', className)}>
+      {mobileCard ? (
+        <div className="space-y-3 p-3 md:hidden">
+          {data.map((row) => (
+            <div
+              key={rowKey(row)}
+              role={onRowClick ? 'button' : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              className={cn(
+                'rounded-xl border border-line bg-surface p-3 shadow-card',
+                onRowClick && 'cursor-pointer',
+              )}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        onRowClick(row)
+                      }
+                    }
+                  : undefined
+              }
+            >
+              {mobileCard(row)}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <div className={cn('overflow-x-auto', mobileCard && 'hidden md:block')}>
+        <table className="data-table">
         <thead>
           <tr>
             {columns.map((column) => {
@@ -175,7 +206,8 @@ export function DataTable<T>({
             </tr>
           </tfoot>
         ) : null}
-      </table>
+        </table>
+      </div>
     </div>
   )
 }
