@@ -310,6 +310,7 @@ export interface Order {
   total: number
   paid_amount: number
   notes: string | null
+  tracking_token?: string | null
   items_count?: number
   items?: OrderItem[]
   created_at: string

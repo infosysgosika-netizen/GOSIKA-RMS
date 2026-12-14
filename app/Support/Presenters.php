@@ -171,6 +171,7 @@ class Presenters
             'total' => (float) $order->total,
             'paid_amount' => (float) $order->paid_amount,
             'notes' => $order->notes,
+            'tracking_token' => $order->tracking_token,
             'items_count' => $order->relationLoaded('items') ? $order->items->count() : ($order->items_count ?? null),
             'created_at' => $order->created_at?->toIso8601String(),
             'updated_at' => $order->updated_at?->toIso8601String(),

@@ -63,10 +63,9 @@ import {
   type OrderListParams,
 } from '@/modules/orders/types'
 import { CancelOrderDialog } from '@/modules/orders/components/CancelOrderDialog'
-import { OrderReceiptDialog } from '@/modules/orders/components/OrderReceiptDialog'
-import { RecordOrderPaymentDialog } from '@/modules/orders/components/RecordOrderPaymentDialog'
-import { paymentsApi } from '@/modules/payments/api'
-import type { PaymentMethod } from '@/modules/payments/types'
+import { CheckoutDialog } from '@/modules/pos/components/CheckoutDialog'
+import { ReceiptDialog } from '@/modules/pos/components/ReceiptDialog'
+import type { CheckoutResponse } from '@/modules/pos/types'
 
 type StatusFilter = OrderStatus | 'all'
 type TypeFilter = OrderType | 'all'
@@ -79,6 +78,8 @@ export default function OrdersPage() {
   const canUpdate = useAuthStore((s) => s.hasPermission(PERMISSIONS.ORDER_UPDATE))
   const canCancel = useAuthStore((s) => s.hasPermission(PERMISSIONS.ORDER_CANCEL))
   const canProcessPayment = useAuthStore((s) => s.hasPermission(PERMISSIONS.PAYMENT_PROCESS))
+  const canDiscount = useAuthStore((s) => s.hasPermission(PERMISSIONS.ORDER_DISCOUNT))
+  const user = useAuthStore((s) => s.user)
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -92,6 +93,7 @@ export default function OrdersPage() {
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null)
   const [paymentOrder, setPaymentOrder] = useState<Order | null>(null)
   const [receiptOrderId, setReceiptOrderId] = useState<number | null>(null)
+  const [receiptData, setReceiptData] = useState<CheckoutResponse | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -156,21 +158,29 @@ export default function OrdersPage() {
     onError: (error) => toast.error(normalizeApiError(error).message),
   })
 
-  const paymentMutation = useMutation({
-    mutationFn: (payload: { method: PaymentMethod; amount: number; reference?: string }) =>
-      paymentsApi.record({
-        order_id: paymentOrder!.id,
-        ...payload,
-      }),
-    onSuccess: () => {
-      toast.success('Payment recorded')
-      setReceiptOrderId(paymentOrder?.id ?? null)
-      setPaymentOrder(null)
-      queryClient.invalidateQueries({ queryKey: orderKeys.all })
-      queryClient.invalidateQueries({ queryKey: ['payments'] })
-    },
-    onError: (error) => toast.error(normalizeApiError(error).message),
-  })
+  const existingReceiptData = useMemo<CheckoutResponse | null>(() => {
+    const order = receiptQuery.data
+    if (!order) return null
+
+    const trackingToken = order.tracking_token
+    return {
+      order,
+      payments: order.payments ?? [],
+      receipt: {
+        order_number: order.order_number,
+        tracking_token: trackingToken,
+        tracking_url: trackingToken ? `${window.location.origin}/track/${trackingToken}` : null,
+        restaurant: user?.tenant?.name ?? 'Restaurant',
+        logo_url: user?.tenant?.logo_url ?? null,
+        show_logo: true,
+        receipt_header: user?.tenant?.name ?? 'Restaurant',
+        receipt_footer: 'Thank you for dining with us.',
+        branch_name: order.branch?.name,
+        cashier_name: user?.name ?? 'Cashier',
+        issued_at: order.updated_at,
+      },
+    }
+  }, [receiptQuery.data, user])
 
   const clearFilters = () => {
     setSearchInput('')
@@ -577,29 +587,36 @@ export default function OrdersPage() {
         }}
       />
 
-      <RecordOrderPaymentDialog
-        key={paymentOrder?.id ?? 'payment-dialog'}
+      <CheckoutDialog
         open={Boolean(paymentOrder)}
         onOpenChange={(open) => {
           if (!open) setPaymentOrder(null)
         }}
-        orderNumber={paymentOrder?.order_number}
-        balanceDue={paymentOrder ? Math.max(0, Number(paymentOrder.total) - Number(paymentOrder.paid_amount)) : 0}
+        order={paymentOrder}
         currency={currency}
-        loading={paymentMutation.isPending}
-        onConfirm={(payload) => paymentMutation.mutate(payload)}
+        canDiscount={canDiscount}
+        initialDiscount={0}
+        onSuccess={(response) => {
+          setReceiptData(response)
+          setPaymentOrder(null)
+          queryClient.invalidateQueries({ queryKey: orderKeys.all })
+          queryClient.invalidateQueries({ queryKey: ['payments'] })
+        }}
       />
 
-      <OrderReceiptDialog
-        open={receiptOrderId !== null}
+      <ReceiptDialog
+        open={receiptData !== null || receiptOrderId !== null}
         onOpenChange={(open) => {
-          if (!open) setReceiptOrderId(null)
+          if (!open) {
+            setReceiptData(null)
+            setReceiptOrderId(null)
+          }
         }}
-        order={receiptQuery.data ?? null}
-        loading={receiptQuery.isLoading}
-        error={receiptQuery.error}
-        onRetry={() => receiptQuery.refetch()}
+        data={receiptData ?? existingReceiptData}
         currency={currency}
+        canCreate={false}
+        showNewOrder={false}
+        onNewOrder={() => undefined}
       />
     </div>
   )

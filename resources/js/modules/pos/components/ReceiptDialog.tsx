@@ -32,6 +32,7 @@ interface ReceiptDialogProps {
   currency: string
   canCreate: boolean
   onNewOrder: () => void
+  showNewOrder?: boolean
 }
 
 export function ReceiptBody({
@@ -279,6 +280,7 @@ export function ReceiptDialog({
   currency,
   canCreate,
   onNewOrder,
+  showNewOrder = true,
 }: ReceiptDialogProps) {
   const user = useAuthStore((state) => state.user)
   const payments = data
@@ -288,7 +290,7 @@ export function ReceiptDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-4 sm:p-6 print:hidden">
+      <DialogContent size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-4 sm:p-6">
         <DialogHeader className="mb-3 shrink-0 sm:mb-4">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[#E7F5EC] text-[#177245] sm:h-11 sm:w-11">
             <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
@@ -341,15 +343,17 @@ export function ReceiptDialog({
           >
             <Printer className="h-4 w-4" /> Print receipt
           </Button>
-          <Button
-            type="button"
-            variant="accent"
-            onClick={onNewOrder}
-            disabled={!canCreate}
-            className="min-h-[44px]"
-          >
-            <ReceiptText className="h-4 w-4" /> New order
-          </Button>
+          {showNewOrder ? (
+            <Button
+              type="button"
+              variant="accent"
+              onClick={onNewOrder}
+              disabled={!canCreate}
+              className="min-h-[44px]"
+            >
+              <ReceiptText className="h-4 w-4" /> New order
+            </Button>
+          ) : null}
         </DialogFooter>
 
         {order ? (
@@ -365,6 +369,7 @@ export function ReceiptDialog({
                   width: 100% !important;
                   padding: 12mm !important;
                   background: #fff !important;
+                  display: block !important;
                 }
               }
             `}</style>
