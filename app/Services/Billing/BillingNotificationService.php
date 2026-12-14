@@ -8,13 +8,17 @@ use App\Models\BillingNotification;
 use App\Models\PlatformPayment;
 use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
+use App\Services\NotificationService;
 use App\Services\TransactionalEmailService;
+use Illuminate\Support\Str;
 use Throwable;
 
 class BillingNotificationService
 {
-    public function __construct(private readonly TransactionalEmailService $emails)
-    {
+    public function __construct(
+        private readonly TransactionalEmailService $emails,
+        private readonly NotificationService $notifications,
+    ) {
     }
 
     public function notifyInvoiceIssued(SubscriptionInvoice $invoice): void
@@ -46,16 +50,43 @@ class BillingNotificationService
         );
     }
 
-    public function notifyPaymentSuccessful(SubscriptionInvoice $invoice, PlatformPayment $payment): void
+    public function notifyPaymentSuccessful(
+        SubscriptionInvoice $invoice,
+        PlatformPayment $payment,
+        bool $notifyRestaurant = true,
+        bool $forceResend = false,
+    ): void
     {
         $invoice->loadMissing('tenant');
         $tenant = $invoice->tenant;
-        $recipient = $tenant?->billing_email ?: $tenant?->owner_email;
-        if (! $tenant || ! is_string($recipient) || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+        if (! $tenant) {
             return;
         }
 
-        $eventKey = "payment:{$payment->id}:paid";
+        if ($notifyRestaurant) {
+            $this->notifications->tenantAdmins(
+                $tenant->id,
+                'Payment received',
+                'Payment of ' . ($payment->currency ?: 'NPR') . ' '
+                    . number_format((float) $payment->amount, 2)
+                    . " received for invoice {$invoice->number}.",
+                'payment',
+                [
+                    'invoice_id' => $invoice->id,
+                    'payment_id' => $payment->id,
+                    'action_url' => url('/app/billing/invoices/' . $invoice->id),
+                ],
+            );
+        }
+
+        $recipient = $tenant->billing_email ?: $tenant->owner_email;
+        if (! is_string($recipient) || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+            return;
+        }
+
+        $eventKey = $forceResend
+            ? "payment:{$payment->id}:receipt:" . Str::uuid()
+            : "payment:{$payment->id}:paid";
         $this->dispatchOnce(
             $eventKey,
             'payment_successful',
@@ -71,6 +102,7 @@ class BillingNotificationService
             $tenant->id,
             $invoice->subscription_id,
             $invoice->id,
+            $forceResend,
         );
     }
 
@@ -140,9 +172,21 @@ class BillingNotificationService
         int $tenantId,
         ?int $subscriptionId,
         ?int $invoiceId,
-    ): void {
+        bool $forceResend = false,
+    ): bool {
         try {
-            $queued = $this->emails->queueOnce($eventKey, $templateKey, $recipient, $variables, $actionUrl);
+            if ($forceResend) {
+                $this->emails->queue($templateKey, $recipient, $variables, $actionUrl);
+                $queued = true;
+            } else {
+                $queued = $this->emails->queueOnce(
+                    $eventKey,
+                    $templateKey,
+                    $recipient,
+                    $variables,
+                    $actionUrl,
+                );
+            }
             if ($queued) {
                 BillingNotification::query()->firstOrCreate(
                     ['event_key' => $eventKey],
@@ -157,8 +201,10 @@ class BillingNotificationService
                     ],
                 );
             }
+            return $queued;
         } catch (Throwable $exception) {
             report($exception);
+            return false;
         }
     }
 }

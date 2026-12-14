@@ -7,11 +7,13 @@ namespace App\Http\Controllers\Api\V1\Platform;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendTransactionalEmail;
 use App\Models\BillingNotification;
+use App\Models\PlatformPayment;
 use App\Models\SubscriptionInvoice;
 use App\Models\Tenant;
 use App\Services\Billing\InvoicePdfService;
 use App\Services\Billing\InvoiceService;
 use App\Services\Billing\OfflinePaymentService;
+use App\Services\Billing\BillingNotificationService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +27,7 @@ class PlatformInvoiceController extends Controller
         private readonly InvoiceService $invoiceService,
         private readonly InvoicePdfService $invoicePdf,
         private readonly OfflinePaymentService $offlinePayments,
+        private readonly BillingNotificationService $billingNotifications,
     ) {
     }
 
@@ -154,6 +157,19 @@ class PlatformInvoiceController extends Controller
         $recipient = $tenant?->billing_email ?: $tenant?->owner_email;
         if (! $recipient) {
             return ApiResponse::error('No billing or owner email address is configured for this tenant.', 422);
+        }
+
+        if ($invoice->status === 'paid') {
+            $payment = PlatformPayment::query()
+                ->where('subscription_invoice_id', $invoice->id)
+                ->where('status', 'paid')
+                ->latest('id')
+                ->first();
+
+            if ($payment) {
+                $this->billingNotifications->notifyPaymentSuccessful($invoice, $payment, false, true);
+                return ApiResponse::success(['recipient' => $recipient], 'Payment receipt email queued.');
+            }
         }
 
         $issuer = $this->invoiceService->resolveIssuerSnapshot();

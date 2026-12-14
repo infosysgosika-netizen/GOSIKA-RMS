@@ -213,6 +213,16 @@ export default function PlatformInvoicesPage() {
                 <Wallet className="h-3.5 w-3.5" /> Pay
               </Button>
             ) : null}
+            {row.status === 'paid' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={sendMutation.isPending}
+                onClick={() => sendMutation.mutate(row.id)}
+              >
+                <Mail className="h-3.5 w-3.5" /> Send receipt
+              </Button>
+            ) : null}
             <Button
               variant="primary"
               size="sm"
