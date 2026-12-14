@@ -354,7 +354,7 @@ export default function OrdersPage() {
         <div className="flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
           {canProcessPayment && order.payment_status === 'unpaid' ? (
             <Button
-              variant="ghost"
+              variant="accent"
               size="sm"
               onClick={() => setPaymentOrder(order)}
               title={`Record payment for ${order.order_number}`}
@@ -363,7 +363,7 @@ export default function OrdersPage() {
             </Button>
           ) : null}
           <Button
-            variant="ghost"
+            variant="primary"
             size="sm"
             onClick={() => setReceiptOrderId(order.id)}
             title={`Print receipt for ${order.order_number}`}
