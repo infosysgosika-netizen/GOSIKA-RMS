@@ -1,5 +1,5 @@
 import { api, getData, postData } from '@/lib/api/client'
-import type { AuthResponse, AuthUser } from '@/types'
+import type { ApiEnvelope, AuthResponse, AuthUser } from '@/types'
 
 export interface ForgotPasswordPayload {
   email: string
@@ -13,8 +13,16 @@ export interface ResetPasswordPayload {
 }
 
 export const authApi = {
-  login: (payload: { email: string; password: string; remember?: boolean }) =>
-    postData<AuthResponse>('/auth/login', payload),
+  login: async (payload: { email: string; password: string; remember?: boolean }) => {
+    const body = new URLSearchParams({
+      email: payload.email,
+      password: payload.password,
+    })
+    const response = await api.post<ApiEnvelope<AuthResponse>>('/auth/login', body, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    })
+    return response.data.data
+  },
 
   me: () => getData<AuthUser>('/auth/me'),
 
