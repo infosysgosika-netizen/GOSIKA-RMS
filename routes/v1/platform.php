@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Api\V1\Platform\PlatformAnalyticsController;
 use App\Http\Controllers\Api\V1\Platform\PlatformAuditLogController;
+use App\Http\Controllers\Api\V1\Platform\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Platform\PlatformDashboardController;
+use App\Http\Controllers\Api\V1\Platform\PlatformInvoiceController;
 use App\Http\Controllers\Api\V1\Platform\PlatformPaymentController;
 use App\Http\Controllers\Api\V1\Platform\PlatformPlanController;
 use App\Http\Controllers\Api\V1\Platform\PlatformRestaurantController;
@@ -15,6 +17,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group(function () {
     Route::get('/dashboard', [PlatformDashboardController::class, 'index']);
 
+    Route::get('/billing/dashboard', [PlatformBillingController::class, 'dashboard']);
+    Route::get('/billing/reports', [PlatformBillingController::class, 'reports']);
+    Route::get('/billing/reports/export', [PlatformBillingController::class, 'exportReport']);
+
     Route::get('/restaurants', [PlatformRestaurantController::class, 'index']);
     Route::post('/restaurants', [PlatformRestaurantController::class, 'store']);
     Route::get('/restaurants/{id}', [PlatformRestaurantController::class, 'show']);
@@ -26,17 +32,35 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
 
     Route::get('/subscriptions', [PlatformSubscriptionController::class, 'index']);
     Route::post('/subscriptions', [PlatformSubscriptionController::class, 'store']);
+    Route::get('/subscriptions/{id}', [PlatformSubscriptionController::class, 'show']);
     Route::post('/subscriptions/{id}/renew', [PlatformSubscriptionController::class, 'renew']);
+    Route::post('/subscriptions/{id}/extend', [PlatformSubscriptionController::class, 'extend']);
+    Route::post('/subscriptions/{id}/suspend', [PlatformSubscriptionController::class, 'suspend']);
+    Route::post('/subscriptions/{id}/reactivate', [PlatformSubscriptionController::class, 'reactivate']);
     Route::post('/subscriptions/{id}/cancel', [PlatformSubscriptionController::class, 'cancel']);
     Route::post('/subscriptions/{id}/change-plan', [PlatformSubscriptionController::class, 'changePlan']);
+
+    Route::get('/invoices', [PlatformInvoiceController::class, 'index']);
+    Route::post('/invoices', [PlatformInvoiceController::class, 'store']);
+    Route::get('/invoices/{id}', [PlatformInvoiceController::class, 'show']);
+    Route::get('/invoices/{id}/print', [PlatformInvoiceController::class, 'printHtml']);
+    Route::get('/invoices/{id}/pdf', [PlatformInvoiceController::class, 'pdf']);
+    Route::post('/invoices/{id}/send', [PlatformInvoiceController::class, 'sendEmail']);
+    Route::post('/invoices/{id}/cancel', [PlatformInvoiceController::class, 'cancel']);
+    Route::post('/invoices/{id}/credit-notes', [PlatformInvoiceController::class, 'issueCreditNote']);
+    Route::post('/invoices/{id}/payments', [PlatformInvoiceController::class, 'recordOfflinePayment']);
 
     Route::get('/plans', [PlatformPlanController::class, 'index']);
     Route::post('/plans', [PlatformPlanController::class, 'store']);
     Route::patch('/plans/{id}', [PlatformPlanController::class, 'update']);
+    Route::post('/plans/{id}/duplicate', [PlatformPlanController::class, 'duplicate']);
+    Route::post('/plans/{id}/archive', [PlatformPlanController::class, 'archive']);
     Route::delete('/plans/{id}', [PlatformPlanController::class, 'destroy']);
 
     Route::get('/payments', [PlatformPaymentController::class, 'index']);
+    Route::get('/payments/{id}', [PlatformPaymentController::class, 'show']);
     Route::post('/payments/{id}/verify', [PlatformPaymentController::class, 'verify']);
+    Route::post('/payments/{id}/verify-gateway', [PlatformPaymentController::class, 'verifyGateway']);
     Route::post('/payments/{id}/refund', [PlatformPaymentController::class, 'refund']);
     Route::get('/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'showPlatform']);
     Route::put('/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'updatePlatform']);
