@@ -141,6 +141,11 @@ export default function PlatformInvoicesPage() {
   const openOfflinePayment = async (row: PlatformInvoice) => {
     try {
       const current = toPrintableInvoiceDetail(await platformApi.getInvoice(row.id))
+      if (['paid', 'cancelled', 'refunded'].includes(current.status)) {
+        toast.error(`This invoice is already ${current.status}.`)
+        queryClient.invalidateQueries({ queryKey: ['platform', 'invoices'] })
+        return
+      }
       const balanceDue = Number(current.balance_due ?? 0) > 0
         ? Number(current.balance_due)
         : Number(current.total ?? 0)
