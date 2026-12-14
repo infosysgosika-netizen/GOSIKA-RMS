@@ -35,5 +35,14 @@ Route::post('/settings/payment-gateways/esewa/reveal', [EsewaGatewayConfiguratio
 Route::post('/settings/payment-gateways/esewa/test', [EsewaGatewayConfigurationController::class, 'testRestaurant'])->middleware('permission:settings.manage');
 
 Route::get('/billing', [BillingController::class, 'show'])->middleware('permission:subscription.view');
+Route::post('/billing/preview-plan-change', [BillingController::class, 'previewPlanChange'])->middleware('permission:subscription.manage');
 Route::post('/billing/change-plan', [BillingController::class, 'changePlan'])->middleware('permission:subscription.manage');
+Route::get('/billing/invoices', [BillingController::class, 'invoices'])->middleware('permission:subscription.view');
+Route::get('/billing/invoices/{id}', [BillingController::class, 'showInvoice'])->middleware('permission:subscription.view');
+Route::get('/billing/invoices/{id}/print', [BillingController::class, 'printInvoice'])->middleware('permission:subscription.view');
+Route::get('/billing/invoices/{id}/pdf', [BillingController::class, 'downloadPdf'])->middleware('permission:subscription.view');
 Route::post('/billing/invoices/{id}/pay', [BillingController::class, 'payInvoice'])->middleware('permission:subscription.manage');
+Route::get('/billing/payments', [BillingController::class, 'payments'])->middleware('permission:subscription.view');
+Route::get('/billing/history', [BillingController::class, 'history'])->middleware('permission:subscription.view');
+Route::get('/billing/profile', [BillingController::class, 'billingProfile'])->middleware('permission:subscription.view');
+Route::put('/billing/profile', [BillingController::class, 'updateBillingProfile'])->middleware('permission:subscription.manage');
