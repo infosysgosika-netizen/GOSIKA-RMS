@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ArrowLeft, Download, FileMinus2, Mail, Printer, Wallet, XCircle } from 'lucide-react'
@@ -18,6 +18,8 @@ import { toPrintableInvoiceDetail } from '../components/invoiceAdapter'
 
 export default function PlatformInvoiceDetailPage() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const autoPrintTriggered = useRef(false)
   const queryClient = useQueryClient()
   const [offlineOpen, setOfflineOpen] = useState(false)
   const [creditOpen, setCreditOpen] = useState(false)
@@ -37,6 +39,21 @@ export default function PlatformInvoiceDetailPage() {
     queryFn: async () => toPrintableInvoiceDetail(await platformApi.getInvoice(id as string)),
     enabled: Boolean(id),
   })
+
+  useEffect(() => {
+    if (searchParams.get('print') === '1' && detail.data && !autoPrintTriggered.current) {
+      autoPrintTriggered.current = true
+      const timer = setTimeout(() => window.print(), 250)
+      return () => clearTimeout(timer)
+    }
+  }, [searchParams, detail.data])
+
+  const openOfflinePayment = async () => {
+    const result = await detail.refetch()
+    const current = result.data
+    setPayAmount(String(current?.balance_due || current?.total || 0))
+    setOfflineOpen(true)
+  }
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['platform', 'invoices'] })
@@ -140,10 +157,7 @@ export default function PlatformInvoiceDetailPage() {
           </Button>
           {canPay ? (
             <Button
-              onClick={() => {
-                setPayAmount(String(invoice.balance_due || invoice.total))
-                setOfflineOpen(true)
-              }}
+              onClick={() => void openOfflinePayment()}
             >
               <Wallet className="h-4 w-4" /> Record payment
             </Button>
