@@ -45,6 +45,8 @@ export const platformApi = {
     postData<PlatformRestaurant>('/platform/restaurants', payload),
   updateRestaurant: (id: number | string, payload: UpdateRestaurantPayload) =>
     patchData<PlatformRestaurant>(`/platform/restaurants/${id}`, payload),
+  updateRestaurantFeatures: (id: number | string, overrides: Record<string, boolean>) =>
+    patchData<import('./types').RestaurantFeatureAccess>(`/platform/restaurants/${id}/features`, { overrides }),
   approveRestaurant: (id: number | string) =>
     postData<PlatformRestaurant>(`/platform/restaurants/${id}/approve`),
   suspendRestaurant: (id: number | string, reason: string) =>
@@ -66,6 +68,7 @@ export const platformApi = {
 
   /* Plans */
   listPlans: () => getData<SubscriptionPlan[]>('/platform/plans'),
+  listPlanFeatures: () => getData<import('./types').PlanFeatureOption[]>('/platform/plan-features'),
   createPlan: (payload: PlanPayload) => postData<SubscriptionPlan>('/platform/plans', payload),
   updatePlan: (id: number | string, payload: PlanPayload) =>
     patchData<SubscriptionPlan>(`/platform/plans/${id}`, payload),

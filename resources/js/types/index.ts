@@ -104,6 +104,7 @@ export interface SubscriptionPlan {
   max_branches: number | null
   max_staff: number | null
   features: PlanFeature[] | string[]
+  features_configured?: boolean
   is_active: boolean
   sort_order: number
   subscribers_count?: number

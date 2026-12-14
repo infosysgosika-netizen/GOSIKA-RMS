@@ -13,7 +13,7 @@ class SubscriptionPlan extends Model
 
     protected $fillable = [
         'name', 'slug', 'description', 'monthly_price', 'annual_price', 'trial_days',
-        'max_branches', 'max_staff', 'is_active', 'sort_order',
+        'max_branches', 'max_staff', 'is_active', 'features_configured', 'sort_order',
     ];
 
     protected function casts(): array
@@ -22,6 +22,7 @@ class SubscriptionPlan extends Model
             'monthly_price' => 'decimal:2',
             'annual_price' => 'decimal:2',
             'is_active' => 'boolean',
+            'features_configured' => 'boolean',
         ];
     }
 

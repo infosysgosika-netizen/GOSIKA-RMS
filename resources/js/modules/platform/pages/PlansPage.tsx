@@ -25,6 +25,10 @@ export default function PlansPage() {
     queryKey: ['platform', 'plans'],
     queryFn: platformApi.listPlans,
   })
+  const featureCatalog = useQuery({
+    queryKey: ['platform', 'plan-features'],
+    queryFn: platformApi.listPlanFeatures,
+  })
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['platform', 'plans'] })
@@ -67,6 +71,7 @@ export default function PlansPage() {
         } across the platform.`}
         actions={
           <Button
+            disabled={featureCatalog.isLoading || featureCatalog.isError}
             onClick={() => {
               setEditing(null)
               setFormOpen(true)
@@ -77,18 +82,21 @@ export default function PlansPage() {
         }
       />
 
-      {plans.isLoading ? (
+      {plans.isLoading || featureCatalog.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (
             <CardSkeleton key={index} />
           ))}
         </div>
-      ) : plans.isError ? (
+      ) : plans.isError || featureCatalog.isError ? (
         <Card>
           <ErrorState
-            title="Could not load plans"
-            description={normalizeApiError(plans.error).message}
-            onRetry={() => plans.refetch()}
+            title={plans.isError ? 'Could not load plans' : 'Could not load package features'}
+            description={normalizeApiError(plans.isError ? plans.error : featureCatalog.error).message}
+            onRetry={() => {
+              void plans.refetch()
+              void featureCatalog.refetch()
+            }}
           />
         </Card>
       ) : data.length === 0 ? (
@@ -99,6 +107,7 @@ export default function PlansPage() {
             description="Create your first plan so restaurants can subscribe."
             action={
               <Button
+                disabled={featureCatalog.isError || featureCatalog.isLoading}
                 onClick={() => {
                   setEditing(null)
                   setFormOpen(true)
@@ -132,6 +141,7 @@ export default function PlansPage() {
           if (!open) setEditing(null)
         }}
         plan={editing}
+        featureCatalog={featureCatalog.data ?? []}
         submitting={save.isPending}
         onSubmit={(payload) => save.mutate({ id: editing?.id, payload })}
       />

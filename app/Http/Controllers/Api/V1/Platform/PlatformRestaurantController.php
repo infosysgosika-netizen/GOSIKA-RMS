@@ -12,21 +12,26 @@ use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\PlanEntitlementService;
 use App\Services\TenantProvisioningService;
 use App\Support\ApiResponse;
 use App\Support\Presenters;
 use App\Support\AuditLogger;
+use App\Support\PlanFeatureCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PlatformRestaurantController extends Controller
 {
-    public function __construct(private readonly TenantProvisioningService $provisioning)
-    {
+    public function __construct(
+        private readonly TenantProvisioningService $provisioning,
+        private readonly PlanEntitlementService $entitlements,
+    ) {
     }
 
     public function index(Request $request): JsonResponse
@@ -150,6 +155,7 @@ class PlatformRestaurantController extends Controller
                 'created_at' => $b->created_at?->toIso8601String(),
             ]),
             'subscription' => $subscription ? $this->presentSubscription($subscription) : null,
+            'feature_access' => $this->entitlements->featureAccess($tenant),
             'subscription_history' => $tenant->subscriptions->map(fn (Subscription $s) => $this->presentSubscription($s)),
             'invoices' => $invoices,
             'usage' => [
@@ -160,6 +166,40 @@ class PlatformRestaurantController extends Controller
             ],
             'recent_orders' => $recentOrders,
         ]);
+    }
+
+    public function updateFeatureAccess(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'overrides' => ['required', 'array'],
+            'overrides.*' => ['boolean'],
+        ]);
+        $unknownFeatures = array_diff(array_keys($validated['overrides']), PlanFeatureCatalog::keys());
+        if ($unknownFeatures !== []) {
+            throw ValidationException::withMessages([
+                'overrides' => ['One or more feature keys are not supported.'],
+            ]);
+        }
+
+        $tenant = Tenant::query()->findOrFail($id);
+        $settings = is_array($tenant->settings) ? $tenant->settings : [];
+        $settings['feature_overrides'] = collect($validated['overrides'])
+            ->map(fn ($enabled) => (bool) $enabled)
+            ->all();
+        $tenant->update(['settings' => $settings]);
+
+        AuditLogger::log(
+            'tenant.features_updated',
+            "Updated feature access for {$tenant->name}",
+            $tenant,
+            ['overrides' => $settings['feature_overrides']],
+            $request,
+        );
+
+        return ApiResponse::success(
+            $this->entitlements->featureAccess($tenant->fresh()),
+            'Restaurant feature access updated.',
+        );
     }
 
     public function uploadLogo(Request $request, int $id): JsonResponse

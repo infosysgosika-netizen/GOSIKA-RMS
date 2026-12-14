@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use App\Services\PlanEntitlementService;
 use App\Services\TransactionalEmailService;
 
 class User extends Authenticatable
@@ -94,24 +95,25 @@ class User extends Authenticatable
             return ['*'];
         }
 
-        static $cache = [];
-        $key = $this->getKey();
-
-        if (isset($cache[$key])) {
-            return $cache[$key];
-        }
-
         $this->loadMissing('roles.permissions');
+        $tenant = $this->tenant;
+        $entitlements = app(PlanEntitlementService::class);
 
         if ($this->roles->contains(fn (Role $role) => $role->slug === 'owner')) {
-            return $cache[$key] = ['*'];
+            $permissions = Permission::query()->pluck('key')->all();
+        } else {
+            $permissions = $this->roles
+                ->flatMap(fn (Role $role) => $role->permissions->pluck('key'))
+                ->unique()
+                ->values()
+                ->all();
         }
 
-        return $cache[$key] = $this->roles
-            ->flatMap(fn (Role $role) => $role->permissions->pluck('key'))
-            ->unique()
-            ->values()
-            ->all();
+        if (! $tenant) {
+            return [];
+        }
+
+        return $entitlements->filterPermissions($tenant, $permissions);
     }
 
     public function hasPermission(string $permission): bool

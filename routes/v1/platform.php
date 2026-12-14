@@ -24,6 +24,7 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
     Route::get('/restaurants', [PlatformRestaurantController::class, 'index']);
     Route::post('/restaurants', [PlatformRestaurantController::class, 'store']);
     Route::get('/restaurants/{id}', [PlatformRestaurantController::class, 'show']);
+    Route::patch('/restaurants/{id}/features', [PlatformRestaurantController::class, 'updateFeatureAccess']);
     Route::post('/restaurants/{id}/uploads', [PlatformRestaurantController::class, 'uploadLogo']);
     Route::patch('/restaurants/{id}', [PlatformRestaurantController::class, 'update']);
     Route::post('/restaurants/{id}/approve', [PlatformRestaurantController::class, 'approve']);
@@ -51,6 +52,7 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
     Route::post('/invoices/{id}/payments', [PlatformInvoiceController::class, 'recordOfflinePayment']);
 
     Route::get('/plans', [PlatformPlanController::class, 'index']);
+    Route::get('/plan-features', [PlatformPlanController::class, 'featureCatalog']);
     Route::post('/plans', [PlatformPlanController::class, 'store']);
     Route::patch('/plans/{id}', [PlatformPlanController::class, 'update']);
     Route::post('/plans/{id}/duplicate', [PlatformPlanController::class, 'duplicate']);

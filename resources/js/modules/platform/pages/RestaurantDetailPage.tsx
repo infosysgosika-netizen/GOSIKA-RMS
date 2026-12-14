@@ -11,12 +11,14 @@ import {
   ClipboardList,
   Copy,
   CreditCard,
+  Eye,
   LogIn,
   Mail,
   MapPin,
   Pencil,
   Phone,
   Play,
+  Printer,
   ReceiptText,
   RefreshCw,
   Users,
@@ -39,6 +41,7 @@ import { EmptyState, ErrorState } from '@/components/ui/states'
 import { Skeleton, StatSkeleton } from '@/components/ui/skeleton'
 import { StatCard } from '@/components/ui/stat-card'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { Switch } from '@/components/ui/input'
 import { normalizeApiError } from '@/lib/api/client'
 import { formatCurrency, formatDate, timeAgo, titleCase } from '@/lib/utils'
 import type { Branch, Subscription } from '@/types'
@@ -115,6 +118,16 @@ export default function RestaurantDetailPage() {
     onError: (error) => toast.error(normalizeApiError(error).message),
   })
 
+  const updateFeatureAccess = useMutation({
+    mutationFn: (overrides: Record<string, boolean>) =>
+      platformApi.updateRestaurantFeatures(id as string, overrides),
+    onSuccess: () => {
+      toast.success('Restaurant feature access updated')
+      queryClient.invalidateQueries({ queryKey: ['platform', 'restaurants', id] })
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
   if (detail.isLoading) {
     return (
       <div className="page-container space-y-6">
@@ -159,6 +172,7 @@ export default function RestaurantDetailPage() {
   }
 
   const { restaurant, branches, subscription, subscription_history, invoices, usage } = detail.data
+  const featureAccess = detail.data.feature_access
   const plan = subscription?.plan
   const branchMeter = usage?.branches ?? {
     used: branches.length,
@@ -248,9 +262,45 @@ export default function RestaurantDetailPage() {
       hideBelow: 'lg',
       cell: (row) => <span className="text-xs text-muted">{formatDate(row.paid_at)}</span>,
     },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      cell: (row) => (
+        <div className="flex flex-wrap justify-end gap-1">
+          <Link
+            to={'/platform/invoices/' + row.id}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            aria-label={'View ' + (row.status === 'paid' ? 'receipt' : 'invoice') + ' ' + (row.number ?? row.id)}
+          >
+            <Eye className="h-3.5 w-3.5" /> {row.status === 'paid' ? 'View receipt' : 'View invoice'}
+          </Link>
+          {row.status === 'paid' ? (
+            <Link
+              to={'/platform/invoices/' + row.id + '?print=1'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              aria-label={'Print receipt ' + (row.number ?? row.id)}
+            >
+              <Printer className="h-3.5 w-3.5" /> Print receipt
+            </Link>
+          ) : null}
+        </div>
+      ),
+    },
   ]
 
   const history = subscription_history ?? []
+  const setFeatureOverride = (key: string, value: boolean | null) => {
+    const overrides = { ...featureAccess.overrides }
+    if (value === null) {
+      delete overrides[key]
+    } else {
+      overrides[key] = value
+    }
+    updateFeatureAccess.mutate(overrides)
+  }
 
   return (
     <div className="page-container space-y-6">
@@ -341,6 +391,54 @@ export default function RestaurantDetailPage() {
           tone="accent"
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Feature access</CardTitle>
+            <CardDescription>
+              {featureAccess.plan_name
+                ? 'Defaults come from ' + featureAccess.plan_name + '. Overrides affect pages and role permissions for this restaurant.'
+                : 'No active plan is assigned. Enable only the features this restaurant should access.'}
+            </CardDescription>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={updateFeatureAccess.isPending || Object.keys(featureAccess.overrides).length === 0}
+            onClick={() => updateFeatureAccess.mutate({})}
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Reset to plan
+          </Button>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          {featureAccess.features.map((feature) => (
+            <div key={feature.key} className="rounded-lg border border-line bg-[#FAFBF8] p-3">
+              <Switch
+                checked={feature.enabled}
+                onChange={(enabled) =>
+                  setFeatureOverride(feature.key, enabled === feature.plan_enabled ? null : enabled)
+                }
+                label={feature.label}
+                description={feature.description + ' Plan default: ' + (feature.plan_enabled ? 'included' : 'not included') + '.'}
+                disabled={updateFeatureAccess.isPending}
+              />
+              {feature.override !== null ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2"
+                  disabled={updateFeatureAccess.isPending}
+                  onClick={() => setFeatureOverride(feature.key, null)}
+                >
+                  <RefreshCw className="h-3 w-3" /> Use plan default
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

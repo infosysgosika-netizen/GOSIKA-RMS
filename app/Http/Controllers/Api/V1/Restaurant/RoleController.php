@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Api\V1\Restaurant;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Tenant;
+use App\Services\PlanEntitlementService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,9 +17,16 @@ use Illuminate\Validation\Rule;
 
 class RoleController extends Controller
 {
+    public function __construct(private readonly PlanEntitlementService $entitlements)
+    {
+    }
+
     public function index(): JsonResponse
     {
         $tenantId = (int) app('currentTenantId');
+        $allowedPermissions = $this->entitlements->availablePermissionKeys(
+            Tenant::query()->findOrFail($tenantId),
+        );
 
         $roles = Role::query()
             ->where('tenant_id', $tenantId)
@@ -25,17 +34,21 @@ class RoleController extends Controller
             ->withCount('users')
             ->orderBy('id')
             ->get()
-            ->map(fn (Role $r) => $this->present($r));
+            ->map(fn (Role $r) => $this->present($r, $allowedPermissions));
 
         return ApiResponse::success($roles);
     }
 
     public function permissions(): JsonResponse
     {
+        $allowedPermissions = array_flip($this->entitlements->availablePermissionKeys(
+            Tenant::query()->findOrFail((int) app('currentTenantId')),
+        ));
         $groups = Permission::query()
             ->orderBy('group')
             ->orderBy('id')
             ->get()
+            ->filter(fn (Permission $permission) => isset($allowedPermissions[$permission->key]))
             ->groupBy('group')
             ->map(fn ($items, $group) => [
                 'group' => $group,
@@ -52,12 +65,15 @@ class RoleController extends Controller
     public function store(Request $request): JsonResponse
     {
         $tenantId = (int) app('currentTenantId');
+        $allowedPermissions = $this->entitlements->availablePermissionKeys(
+            Tenant::query()->findOrFail($tenantId),
+        );
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'slug' => ['nullable', 'string', 'max:80', Rule::unique('roles')->where('tenant_id', $tenantId)],
             'description' => ['nullable', 'string', 'max:255'],
             'permissions' => ['array'],
-            'permissions.*' => ['string'],
+            'permissions.*' => ['string', Rule::in($allowedPermissions)],
         ]);
 
         $role = Role::query()->create([
@@ -73,19 +89,25 @@ class RoleController extends Controller
             $role->permissions()->sync($ids);
         }
 
-        return ApiResponse::created($this->present($role->load('permissions:id,key')->loadCount('users')));
+        return ApiResponse::created($this->present(
+            $role->load('permissions:id,key')->loadCount('users'),
+            $allowedPermissions,
+        ));
     }
 
     public function update(Request $request, int $id): JsonResponse
     {
         $tenantId = (int) app('currentTenantId');
+        $allowedPermissions = $this->entitlements->availablePermissionKeys(
+            Tenant::query()->findOrFail($tenantId),
+        );
         $role = Role::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:255'],
             'permissions' => ['sometimes', 'array'],
-            'permissions.*' => ['string'],
+            'permissions.*' => ['string', Rule::in($allowedPermissions)],
         ]);
 
         if (! $role->is_system) {
@@ -97,7 +119,10 @@ class RoleController extends Controller
             $role->permissions()->sync($ids);
         }
 
-        return ApiResponse::success($this->present($role->refresh()->load('permissions:id,key')->loadCount('users')));
+        return ApiResponse::success($this->present(
+            $role->refresh()->load('permissions:id,key')->loadCount('users'),
+            $allowedPermissions,
+        ));
     }
 
     public function destroy(int $id): JsonResponse
@@ -114,7 +139,7 @@ class RoleController extends Controller
         return ApiResponse::success(['message' => 'Role deleted.']);
     }
 
-    private function present(Role $role): array
+    private function present(Role $role, ?array $allowedPermissions = null): array
     {
         return [
             'id' => $role->id,
@@ -123,7 +148,12 @@ class RoleController extends Controller
             'description' => $role->description,
             'is_system' => (bool) $role->is_system,
             'users_count' => (int) ($role->users_count ?? 0),
-            'permissions' => $role->permissions->pluck('key')->values(),
+            'permissions' => $role->permissions
+                ->pluck('key')
+                ->when($allowedPermissions !== null, fn ($keys) => $keys->filter(
+                    fn (string $key) => in_array($key, $allowedPermissions, true),
+                ))
+                ->values(),
         ];
     }
 }

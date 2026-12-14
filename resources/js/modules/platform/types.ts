@@ -32,6 +32,22 @@ export interface PlatformDashboardSummary {
   subscriptions_change_percent?: number | null
 }
 
+export interface PlanFeatureOption {
+  key: string
+  label: string
+  description: string
+}
+
+export interface RestaurantFeatureAccess {
+  plan_name: string | null
+  overrides: Record<string, boolean>
+  features: Array<PlanFeatureOption & {
+    plan_enabled: boolean
+    override: boolean | null
+    enabled: boolean
+  }>
+}
+
 export interface SeriesPoint {
   label?: string
   month?: string
@@ -146,6 +162,7 @@ export interface RestaurantDetail {
   branches: Branch[]
   subscription: Subscription | null
   subscription_history?: Subscription[]
+  feature_access: RestaurantFeatureAccess
   invoices?: RestaurantInvoice[]
   usage?: RestaurantUsage
   recent_orders?: Order[]

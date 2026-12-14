@@ -10,6 +10,7 @@ use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\PlanFeatureCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,11 @@ use Illuminate\Support\Str;
 
 class PlatformPlanController extends Controller
 {
+    public function featureCatalog(): JsonResponse
+    {
+        return ApiResponse::success(PlanFeatureCatalog::all());
+    }
+
     public function index(): JsonResponse
     {
         $plans = SubscriptionPlan::query()
@@ -48,7 +54,7 @@ class PlatformPlanController extends Controller
             'sort_order' => ['nullable', 'integer'],
             'upgrade_policy' => ['nullable', 'in:prorate,full_price'],
             'downgrade_policy' => ['nullable', 'in:end_of_period,immediate'],
-            'features' => ['array'],
+            ...$this->featureValidationRules(true),
         ]);
 
         $plan = DB::transaction(function () use ($validated) {
@@ -74,6 +80,7 @@ class PlatformPlanController extends Controller
                 'max_branches' => $validated['max_branches'] ?? null,
                 'max_staff' => $validated['max_staff'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
+                'features_configured' => true,
                 'is_visible' => $validated['is_visible'] ?? true,
                 'is_archived' => false,
                 'sort_order' => $validated['sort_order'] ?? 0,
@@ -112,7 +119,7 @@ class PlatformPlanController extends Controller
             'sort_order' => ['nullable', 'integer'],
             'upgrade_policy' => ['nullable', 'in:prorate,full_price'],
             'downgrade_policy' => ['nullable', 'in:end_of_period,immediate'],
-            'features' => ['array'],
+            ...$this->featureValidationRules(),
         ]);
 
         DB::transaction(function () use ($plan, $validated) {
@@ -129,6 +136,9 @@ class PlatformPlanController extends Controller
                 'max_branches' => $validated['max_branches'] ?? null,
                 'max_staff' => $validated['max_staff'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
+                'features_configured' => array_key_exists('features', $validated)
+                    ? true
+                    : $plan->features_configured,
                 'is_visible' => $validated['is_visible'] ?? $plan->is_visible,
                 'is_archived' => $validated['is_archived'] ?? $plan->is_archived,
                 'sort_order' => $validated['sort_order'] ?? $plan->sort_order,
@@ -174,6 +184,7 @@ class PlatformPlanController extends Controller
                 'max_branches' => $source->max_branches,
                 'max_staff' => $source->max_staff,
                 'is_active' => false,
+                'features_configured' => $source->features_configured,
                 'is_visible' => false,
                 'is_archived' => false,
                 'sort_order' => $source->sort_order + 1,
@@ -248,6 +259,35 @@ class PlatformPlanController extends Controller
         }
     }
 
+    private function featureValidationRules(bool $required = false): array
+    {
+        $catalogKeys = PlanFeatureCatalog::keys();
+
+        return [
+            'features' => [$required ? 'required' : 'sometimes', 'array'],
+            'features.*' => ['array'],
+            'features.*.key' => [
+                'required',
+                'string',
+                'max:100',
+                function (string $attribute, mixed $value, \Closure $fail) use ($catalogKeys): void {
+                    if (in_array($value, $catalogKeys, true)) {
+                        return;
+                    }
+
+                    if (is_string($value) && preg_match('/^highlight:[a-z0-9]+(?:-[a-z0-9]+)*$/', $value)) {
+                        return;
+                    }
+
+                    $fail("The {$attribute} must be a catalog feature or a plan highlight.");
+                },
+            ],
+            'features.*.label' => ['required', 'string', 'max:120'],
+            'features.*.limit_type' => ['required', 'in:boolean,number,unlimited'],
+            'features.*.limit_value' => ['nullable', 'numeric', 'min:0'],
+        ];
+    }
+
     private function present(SubscriptionPlan $plan): array
     {
         return [
@@ -265,6 +305,7 @@ class PlatformPlanController extends Controller
             'max_branches' => $plan->max_branches,
             'max_staff' => $plan->max_staff,
             'is_active' => (bool) $plan->is_active,
+            'features_configured' => (bool) $plan->features_configured,
             'is_visible' => (bool) $plan->is_visible,
             'is_archived' => (bool) $plan->is_archived,
             'sort_order' => (int) $plan->sort_order,

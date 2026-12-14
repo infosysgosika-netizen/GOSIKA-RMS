@@ -10,16 +10,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
-import { Input, Select, Switch, Textarea } from '@/components/ui/input'
-import { slugify, titleCase } from '@/lib/utils'
+import { Input, Switch, Textarea } from '@/components/ui/input'
+import { slugify } from '@/lib/utils'
 import type { SubscriptionPlan } from '@/types'
-import type { PlanFeatureLimitType, PlanFeatureInput, PlanPayload } from '../types'
+import type { PlanFeatureInput, PlanFeatureOption, PlanPayload } from '../types'
 
 interface FeatureRow {
-  key: string
   label: string
-  limit_type: PlanFeatureLimitType
-  limit_value: string
 }
 
 interface FormState {
@@ -31,6 +28,7 @@ interface FormState {
   max_branches: string
   max_staff: string
   is_active: boolean
+  enabledFeatureKeys: string[]
   features: FeatureRow[]
 }
 
@@ -43,29 +41,24 @@ const EMPTY_FORM: FormState = {
   max_branches: '',
   max_staff: '',
   is_active: true,
+  enabledFeatureKeys: [],
   features: [],
 }
 
-function planToForm(plan: SubscriptionPlan | null): FormState {
-  if (!plan) return { ...EMPTY_FORM, features: [] }
-  const features = Array.isArray(plan.features)
-    ? plan.features.map((feature, index) => {
-        if (typeof feature === 'string') {
-          return {
-            key: slugify(feature) || `feature-${index}`,
-            label: feature,
-            limit_type: 'boolean' as PlanFeatureLimitType,
-            limit_value: '',
-          }
-        }
-        return {
-          key: feature.key,
-          label: feature.label,
-          limit_type: feature.limit_type,
-          limit_value: feature.limit_value === null ? '' : String(feature.limit_value),
-        }
-      })
-    : []
+function planToForm(plan: SubscriptionPlan | null, featureCatalog: PlanFeatureOption[]): FormState {
+  if (!plan) return { ...EMPTY_FORM, enabledFeatureKeys: [], features: [] }
+  const knownKeys = new Set(featureCatalog.map((feature) => feature.key))
+  const planFeatures = Array.isArray(plan.features) ? plan.features : []
+  const enabledFeatureKeys = planFeatures
+    .filter((feature) => typeof feature !== 'string' && knownKeys.has(feature.key))
+    .map((feature) => (typeof feature === 'string' ? '' : feature.key))
+  const features = planFeatures
+    .filter((feature) => typeof feature === 'string' || !knownKeys.has(feature.key))
+    .map((feature) => ({ label: typeof feature === 'string' ? feature : feature.label }))
+
+  if (plan.features_configured === false && enabledFeatureKeys.length === 0) {
+    enabledFeatureKeys.push(...featureCatalog.map((feature) => feature.key))
+  }
 
   return {
     name: plan.name,
@@ -76,22 +69,23 @@ function planToForm(plan: SubscriptionPlan | null): FormState {
     max_branches: plan.max_branches === null ? '' : String(plan.max_branches),
     max_staff: plan.max_staff === null ? '' : String(plan.max_staff),
     is_active: plan.is_active,
+    enabledFeatureKeys,
     features,
   }
 }
-
-const FEATURE_TYPES: PlanFeatureLimitType[] = ['boolean', 'number', 'unlimited']
 
 export function PlanFormDialog({
   open,
   onOpenChange,
   plan,
+  featureCatalog,
   submitting,
   onSubmit,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   plan: SubscriptionPlan | null
+  featureCatalog: PlanFeatureOption[]
   submitting: boolean
   onSubmit: (payload: PlanPayload) => void
 }) {
@@ -100,10 +94,10 @@ export function PlanFormDialog({
 
   useEffect(() => {
     if (open) {
-      setForm(planToForm(plan))
+      setForm(planToForm(plan, featureCatalog))
       setErrors({})
     }
-  }, [open, plan])
+  }, [open, plan, featureCatalog])
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((previous) => ({ ...previous, [key]: value }))
@@ -117,7 +111,7 @@ export function PlanFormDialog({
   const addFeature = () =>
     setForm((previous) => ({
       ...previous,
-      features: [...previous.features, { key: '', label: '', limit_type: 'boolean', limit_value: '' }],
+      features: [...previous.features, { label: '' }],
     }))
 
   const removeFeature = (index: number) =>
@@ -152,24 +146,25 @@ export function PlanFormDialog({
     const maxStaff = parseLimit(form.max_staff)
     if (maxStaff === undefined) next.max_staff = 'Enter a whole number or leave blank'
 
-    const features: PlanFeatureInput[] = []
+    const features: PlanFeatureInput[] = featureCatalog
+      .filter((feature) => form.enabledFeatureKeys.includes(feature.key))
+      .map((feature) => ({
+        key: feature.key,
+        label: feature.label,
+        limit_value: 1,
+        limit_type: 'boolean',
+      }))
+
     form.features.forEach((feature, index) => {
       const label = feature.label.trim()
-      const key = slugify(feature.key || feature.label)
       if (!label) next[`feature-${index}-label`] = 'Feature label is required'
-      if (!key) next[`feature-${index}-key`] = 'Feature key is required'
-      let limitValue: number | null = null
-      if (feature.limit_type === 'number') {
-        const parsed = Number(feature.limit_value)
-        if (feature.limit_value === '' || Number.isNaN(parsed) || parsed < 0) {
-          next[`feature-${index}-limit`] = 'Enter a limit'
-        } else {
-          limitValue = parsed
-        }
-      }
-      if (feature.limit_type === 'boolean') limitValue = 1
-      if (key && label) {
-        features.push({ key, label, limit_value: limitValue, limit_type: feature.limit_type })
+      if (label) {
+        features.push({
+          key: `highlight:${index + 1}-${slugify(label) || 'note'}`,
+          label,
+          limit_value: null,
+          limit_type: 'boolean',
+        })
       }
     })
 
@@ -311,75 +306,62 @@ export function PlanFormDialog({
           </div>
 
           <div className="rounded-xl border border-line">
+            <div className="border-b border-line px-4 py-3">
+              <p className="text-[13px] font-semibold text-ink">Package features</p>
+              <p className="text-xs text-muted">Selected features control which restaurant pages and permissions this plan includes.</p>
+            </div>
+            <div className="grid gap-3 p-4 sm:grid-cols-2">
+              {featureCatalog.map((feature) => (
+                <div key={feature.key} className="rounded-lg border border-line bg-[#FAFBF8] p-3">
+                  <Switch
+                    checked={form.enabledFeatureKeys.includes(feature.key)}
+                    onChange={(checked) =>
+                      set(
+                        'enabledFeatureKeys',
+                        checked
+                          ? [...form.enabledFeatureKeys, feature.key]
+                          : form.enabledFeatureKeys.filter((key) => key !== feature.key),
+                      )
+                    }
+                    label={feature.label}
+                    description={feature.description}
+                    disabled={submitting}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line">
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <div>
-                <p className="text-[13px] font-semibold text-ink">Features</p>
-                <p className="text-xs text-muted">Rows are shown on the plan card and billing screens.</p>
+                <p className="text-[13px] font-semibold text-ink">Plan highlights</p>
+                <p className="text-xs text-muted">Optional display-only notes shown on plan cards; they do not enable pages.</p>
               </div>
               <Button type="button" variant="secondary" size="sm" onClick={addFeature}>
-                <Plus className="h-3.5 w-3.5" /> Add feature
+                <Plus className="h-3.5 w-3.5" /> Add highlight
               </Button>
             </div>
 
             <div className="space-y-3 p-4">
               {form.features.length === 0 ? (
-                <p className="py-3 text-center text-xs text-muted">No features added yet.</p>
+                <p className="py-3 text-center text-xs text-muted">No extra highlights.</p>
               ) : (
                 form.features.map((feature, index) => (
                   <div
                     key={index}
-                    className="grid gap-2 rounded-lg border border-line bg-[#FAFBF8] p-3 sm:grid-cols-[1fr_1fr_140px_110px_auto]"
+                    className="flex items-start gap-2 rounded-lg border border-line bg-[#FAFBF8] p-3"
                   >
-                    <div>
+                    <div className="flex-1">
                       <Input
-                        aria-label={`Feature ${index + 1} label`}
+                        aria-label={`Plan highlight ${index + 1}`}
                         value={feature.label}
                         onChange={(event) => setFeature(index, { label: event.target.value })}
-                        placeholder="Label"
+                        placeholder="For example: Priority support"
                         invalid={Boolean(errors[`feature-${index}-label`])}
                       />
                       {errors[`feature-${index}-label`] ? (
                         <p className="mt-1 text-[11px] text-danger">{errors[`feature-${index}-label`]}</p>
-                      ) : null}
-                    </div>
-                    <div>
-                      <Input
-                        aria-label={`Feature ${index + 1} key`}
-                        value={feature.key}
-                        onChange={(event) => setFeature(index, { key: event.target.value })}
-                        placeholder="key"
-                        invalid={Boolean(errors[`feature-${index}-key`])}
-                      />
-                      {errors[`feature-${index}-key`] ? (
-                        <p className="mt-1 text-[11px] text-danger">{errors[`feature-${index}-key`]}</p>
-                      ) : null}
-                    </div>
-                    <Select
-                      aria-label={`Feature ${index + 1} limit type`}
-                      value={feature.limit_type}
-                      onChange={(event) =>
-                        setFeature(index, { limit_type: event.target.value as PlanFeatureLimitType })
-                      }
-                    >
-                      {FEATURE_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {titleCase(type)}
-                        </option>
-                      ))}
-                    </Select>
-                    <div>
-                      <Input
-                        aria-label={`Feature ${index + 1} limit value`}
-                        type="number"
-                        min={0}
-                        value={feature.limit_value}
-                        disabled={feature.limit_type !== 'number'}
-                        onChange={(event) => setFeature(index, { limit_value: event.target.value })}
-                        placeholder={feature.limit_type === 'number' ? '0' : '—'}
-                        invalid={Boolean(errors[`feature-${index}-limit`])}
-                      />
-                      {errors[`feature-${index}-limit`] ? (
-                        <p className="mt-1 text-[11px] text-danger">{errors[`feature-${index}-limit`]}</p>
                       ) : null}
                     </div>
                     <Button
