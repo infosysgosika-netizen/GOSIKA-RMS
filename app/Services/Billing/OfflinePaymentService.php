@@ -44,6 +44,14 @@ class OfflinePaymentService
 
             $amount = round((float) ($data['amount'] ?? 0), 2);
             $balanceDue = round((float) $lockedInvoice->balance_due, 2);
+            if ($balanceDue <= 0.0
+                && $lockedInvoice->status !== BillingStatuses::INVOICE_PAID
+                && (float) $lockedInvoice->amount_paid < (float) $lockedInvoice->total) {
+                $balanceDue = round(
+                    (float) $lockedInvoice->total - (float) $lockedInvoice->amount_paid,
+                    2,
+                );
+            }
 
             if ($amount <= 0.0) {
                 throw ValidationException::withMessages([

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Models\PlanFeature;
+use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
@@ -35,11 +36,18 @@ class PlatformPlanController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
             'monthly_price' => ['required', 'numeric', 'min:0'],
             'annual_price' => ['required', 'numeric', 'min:0'],
+            'promo_monthly_price' => ['nullable', 'numeric', 'min:0'],
+            'promo_annual_price' => ['nullable', 'numeric', 'min:0'],
+            'promo_label' => ['nullable', 'string', 'max:80'],
             'trial_days' => ['required', 'integer', 'min:0', 'max:90'],
+            'allow_trial' => ['boolean'],
             'max_branches' => ['nullable', 'integer', 'min:1'],
             'max_staff' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
+            'is_visible' => ['boolean'],
             'sort_order' => ['nullable', 'integer'],
+            'upgrade_policy' => ['nullable', 'in:prorate,full_price'],
+            'downgrade_policy' => ['nullable', 'in:end_of_period,immediate'],
             'features' => ['array'],
         ]);
 
@@ -58,11 +66,19 @@ class PlatformPlanController extends Controller
                 'description' => $validated['description'] ?? null,
                 'monthly_price' => $validated['monthly_price'],
                 'annual_price' => $validated['annual_price'],
+                'promo_monthly_price' => $validated['promo_monthly_price'] ?? null,
+                'promo_annual_price' => $validated['promo_annual_price'] ?? null,
+                'promo_label' => $validated['promo_label'] ?? null,
                 'trial_days' => $validated['trial_days'],
+                'allow_trial' => $validated['allow_trial'] ?? true,
                 'max_branches' => $validated['max_branches'] ?? null,
                 'max_staff' => $validated['max_staff'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
+                'is_visible' => $validated['is_visible'] ?? true,
+                'is_archived' => false,
                 'sort_order' => $validated['sort_order'] ?? 0,
+                'upgrade_policy' => $validated['upgrade_policy'] ?? 'prorate',
+                'downgrade_policy' => $validated['downgrade_policy'] ?? 'end_of_period',
             ]);
 
             $this->syncFeatures($plan, $validated['features'] ?? []);
@@ -83,11 +99,19 @@ class PlatformPlanController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
             'monthly_price' => ['required', 'numeric', 'min:0'],
             'annual_price' => ['required', 'numeric', 'min:0'],
+            'promo_monthly_price' => ['nullable', 'numeric', 'min:0'],
+            'promo_annual_price' => ['nullable', 'numeric', 'min:0'],
+            'promo_label' => ['nullable', 'string', 'max:80'],
             'trial_days' => ['required', 'integer', 'min:0', 'max:90'],
+            'allow_trial' => ['boolean'],
             'max_branches' => ['nullable', 'integer', 'min:1'],
             'max_staff' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
+            'is_visible' => ['boolean'],
+            'is_archived' => ['boolean'],
             'sort_order' => ['nullable', 'integer'],
+            'upgrade_policy' => ['nullable', 'in:prorate,full_price'],
+            'downgrade_policy' => ['nullable', 'in:end_of_period,immediate'],
             'features' => ['array'],
         ]);
 
@@ -97,11 +121,19 @@ class PlatformPlanController extends Controller
                 'description' => $validated['description'] ?? null,
                 'monthly_price' => $validated['monthly_price'],
                 'annual_price' => $validated['annual_price'],
+                'promo_monthly_price' => $validated['promo_monthly_price'] ?? null,
+                'promo_annual_price' => $validated['promo_annual_price'] ?? null,
+                'promo_label' => $validated['promo_label'] ?? null,
                 'trial_days' => $validated['trial_days'],
+                'allow_trial' => $validated['allow_trial'] ?? $plan->allow_trial,
                 'max_branches' => $validated['max_branches'] ?? null,
                 'max_staff' => $validated['max_staff'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
+                'is_visible' => $validated['is_visible'] ?? $plan->is_visible,
+                'is_archived' => $validated['is_archived'] ?? $plan->is_archived,
                 'sort_order' => $validated['sort_order'] ?? $plan->sort_order,
+                'upgrade_policy' => $validated['upgrade_policy'] ?? $plan->upgrade_policy,
+                'downgrade_policy' => $validated['downgrade_policy'] ?? $plan->downgrade_policy,
             ]);
 
             if (array_key_exists('features', $validated)) {
@@ -110,17 +142,85 @@ class PlatformPlanController extends Controller
         });
 
         $plan->refresh()->load('features')->loadCount(['subscriptions as subscribers_count' => fn ($q) => $q->whereIn('status', ['active', 'trialing'])]);
-        AuditLogger::log('plan.updated', "Updated plan {$plan->name}", $plan, [], $request);
+        AuditLogger::log('plan.updated', "Updated plan {$plan->name}", $plan, ['monthly_price' => $validated['monthly_price'], 'annual_price' => $validated['annual_price']], $request);
 
         return ApiResponse::success($this->present($plan));
+    }
+
+    public function duplicate(Request $request, int $id): JsonResponse
+    {
+        $source = SubscriptionPlan::query()->with('features')->findOrFail($id);
+
+        $copy = DB::transaction(function () use ($source) {
+            $base = $source->slug . '-copy';
+            $slug = $base;
+            $i = 1;
+            while (SubscriptionPlan::withTrashed()->where('slug', $slug)->exists()) {
+                $slug = "{$base}-{$i}";
+                $i++;
+            }
+
+            $copy = SubscriptionPlan::query()->create([
+                'name' => $source->name . ' (Copy)',
+                'slug' => $slug,
+                'description' => $source->description,
+                'monthly_price' => $source->monthly_price,
+                'annual_price' => $source->annual_price,
+                'promo_monthly_price' => $source->promo_monthly_price,
+                'promo_annual_price' => $source->promo_annual_price,
+                'promo_label' => $source->promo_label,
+                'trial_days' => $source->trial_days,
+                'allow_trial' => $source->allow_trial,
+                'max_branches' => $source->max_branches,
+                'max_staff' => $source->max_staff,
+                'is_active' => false,
+                'is_visible' => false,
+                'is_archived' => false,
+                'sort_order' => $source->sort_order + 1,
+                'upgrade_policy' => $source->upgrade_policy,
+                'downgrade_policy' => $source->downgrade_policy,
+            ]);
+
+            foreach ($source->features as $index => $feature) {
+                PlanFeature::query()->create([
+                    'subscription_plan_id' => $copy->id,
+                    'key' => $feature->key,
+                    'label' => $feature->label,
+                    'limit_type' => $feature->limit_type,
+                    'limit_value' => $feature->limit_value,
+                    'sort_order' => $index,
+                ]);
+            }
+
+            return $copy->load('features');
+        });
+
+        AuditLogger::log('plan.duplicated', "Duplicated plan {$source->name} as {$copy->name}", $copy, ['source_plan_id' => $source->id], $request);
+
+        return ApiResponse::created($this->present($copy), 'Plan duplicated.');
+    }
+
+    public function archive(Request $request, int $id): JsonResponse
+    {
+        $plan = SubscriptionPlan::query()->findOrFail($id);
+        $plan->update([
+            'is_archived' => true,
+            'is_active' => false,
+            'is_visible' => false,
+        ]);
+
+        AuditLogger::log('plan.archived', "Archived plan {$plan->name}", $plan, [], $request);
+
+        return ApiResponse::success($this->present($plan->refresh()->load('features')), 'Plan archived.');
     }
 
     public function destroy(Request $request, int $id): JsonResponse
     {
         $plan = SubscriptionPlan::query()->findOrFail($id);
 
-        if ($plan->subscriptions()->whereIn('status', ['active', 'trialing'])->exists()) {
-            return ApiResponse::error('Cannot delete a plan that still has active or trialing subscribers.', 422);
+        if ($plan->subscriptions()->withTrashed()->exists()
+            || SubscriptionInvoice::query()->where('subscription_plan_id', $plan->id)->exists()) {
+            return ApiResponse::error('Cannot delete a plan referenced by existing subscriptions or invoices. Archive it instead.', 422);
         }
 
         $plan->delete();
@@ -157,11 +257,19 @@ class PlatformPlanController extends Controller
             'description' => $plan->description,
             'monthly_price' => (float) $plan->monthly_price,
             'annual_price' => (float) $plan->annual_price,
+            'promo_monthly_price' => $plan->promo_monthly_price !== null ? (float) $plan->promo_monthly_price : null,
+            'promo_annual_price' => $plan->promo_annual_price !== null ? (float) $plan->promo_annual_price : null,
+            'promo_label' => $plan->promo_label,
             'trial_days' => (int) $plan->trial_days,
+            'allow_trial' => (bool) $plan->allow_trial,
             'max_branches' => $plan->max_branches,
             'max_staff' => $plan->max_staff,
             'is_active' => (bool) $plan->is_active,
+            'is_visible' => (bool) $plan->is_visible,
+            'is_archived' => (bool) $plan->is_archived,
             'sort_order' => (int) $plan->sort_order,
+            'upgrade_policy' => $plan->upgrade_policy,
+            'downgrade_policy' => $plan->downgrade_policy,
             'subscribers_count' => (int) ($plan->subscribers_count ?? 0),
             'features' => $plan->features->map(fn (PlanFeature $f) => [
                 'key' => $f->key,

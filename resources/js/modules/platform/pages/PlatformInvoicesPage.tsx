@@ -141,8 +141,11 @@ export default function PlatformInvoicesPage() {
   const openOfflinePayment = async (row: PlatformInvoice) => {
     try {
       const current = toPrintableInvoiceDetail(await platformApi.getInvoice(row.id))
-      setOfflineTarget({ ...row, balance_due: current.balance_due })
-      setPayAmount(String(current.balance_due || current.total))
+      const balanceDue = Number(current.balance_due ?? 0) > 0
+        ? Number(current.balance_due)
+        : Number(current.total ?? 0)
+      setOfflineTarget({ ...row, balance_due: balanceDue })
+      setPayAmount(String(balanceDue))
     } catch (error) {
       toast.error(normalizeApiError(error).message)
     }
