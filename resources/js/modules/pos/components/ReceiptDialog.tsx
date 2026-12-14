@@ -34,7 +34,7 @@ interface ReceiptDialogProps {
   onNewOrder: () => void
 }
 
-function ReceiptBody({
+export function ReceiptBody({
   order,
   receipt,
   payments,

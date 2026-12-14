@@ -6,10 +6,13 @@ import {
   ArrowRight,
   Bike,
   CalendarDays,
+  ChevronDown,
   ClipboardList,
+  CreditCard,
   Download,
   Eye,
   MoreHorizontal,
+  Printer,
   QrCode,
   RefreshCw,
   ShoppingBag,
@@ -60,6 +63,10 @@ import {
   type OrderListParams,
 } from '@/modules/orders/types'
 import { CancelOrderDialog } from '@/modules/orders/components/CancelOrderDialog'
+import { OrderReceiptDialog } from '@/modules/orders/components/OrderReceiptDialog'
+import { RecordOrderPaymentDialog } from '@/modules/orders/components/RecordOrderPaymentDialog'
+import { paymentsApi } from '@/modules/payments/api'
+import type { PaymentMethod } from '@/modules/payments/types'
 
 type StatusFilter = OrderStatus | 'all'
 type TypeFilter = OrderType | 'all'
@@ -71,6 +78,7 @@ export default function OrdersPage() {
   const currency = useAuthStore((s) => s.user?.tenant?.currency ?? 'NPR')
   const canUpdate = useAuthStore((s) => s.hasPermission(PERMISSIONS.ORDER_UPDATE))
   const canCancel = useAuthStore((s) => s.hasPermission(PERMISSIONS.ORDER_CANCEL))
+  const canProcessPayment = useAuthStore((s) => s.hasPermission(PERMISSIONS.PAYMENT_PROCESS))
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -82,6 +90,8 @@ export default function OrdersPage() {
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<SortState>({ key: 'created_at', dir: 'desc' })
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null)
+  const [paymentOrder, setPaymentOrder] = useState<Order | null>(null)
+  const [receiptOrderId, setReceiptOrderId] = useState<number | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -113,6 +123,12 @@ export default function OrdersPage() {
     placeholderData: (previous) => previous,
   })
 
+  const receiptQuery = useQuery({
+    queryKey: orderKeys.detail(receiptOrderId ?? 0),
+    queryFn: () => orderApi.get(receiptOrderId!),
+    enabled: receiptOrderId !== null,
+  })
+
   const orders = ordersQuery.data?.data ?? []
   const meta = ordersQuery.data?.meta
   const hasFilters =
@@ -136,6 +152,22 @@ export default function OrdersPage() {
       setCancelOrder(null)
       queryClient.invalidateQueries({ queryKey: orderKeys.all })
       queryClient.invalidateQueries({ queryKey: ['tables'] })
+    },
+    onError: (error) => toast.error(normalizeApiError(error).message),
+  })
+
+  const paymentMutation = useMutation({
+    mutationFn: (payload: { method: PaymentMethod; amount: number; reference?: string }) =>
+      paymentsApi.record({
+        order_id: paymentOrder!.id,
+        ...payload,
+      }),
+    onSuccess: () => {
+      toast.success('Payment recorded')
+      setReceiptOrderId(paymentOrder?.id ?? null)
+      setPaymentOrder(null)
+      queryClient.invalidateQueries({ queryKey: orderKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['payments'] })
     },
     onError: (error) => toast.error(normalizeApiError(error).message),
   })
@@ -260,7 +292,37 @@ export default function OrdersPage() {
     {
       key: 'status',
       header: 'Status',
-      cell: (order) => <StatusBadge status={order.status} />,
+      cell: (order) => {
+        const nextStatuses = ORDER_NEXT_STATUS[order.status] ?? []
+        if (!canUpdate || nextStatuses.length === 0) {
+          return <StatusBadge status={order.status} />
+        }
+
+        return (
+          <div onClick={(event) => event.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 px-2">
+                  <StatusBadge status={order.status} />
+                  <ChevronDown className="h-3.5 w-3.5 text-muted" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuLabel>Update status</DropdownMenuLabel>
+                {nextStatuses.map((next) => (
+                  <DropdownMenuItem
+                    key={next}
+                    disabled={statusMutation.isPending}
+                    onSelect={() => statusMutation.mutate({ id: order.id, next })}
+                  >
+                    <ArrowRight className="h-4 w-4 text-muted" /> {titleCase(next)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )
+      },
     },
     {
       key: 'created_at',
@@ -279,7 +341,25 @@ export default function OrdersPage() {
       header: <span className="sr-only">Actions</span>,
       align: 'right',
       cell: (order) => (
-        <div onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          {canProcessPayment && order.payment_status === 'unpaid' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPaymentOrder(order)}
+              title={`Record payment for ${order.order_number}`}
+            >
+              <CreditCard className="h-3.5 w-3.5" /> Pay
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setReceiptOrderId(order.id)}
+            title={`Print receipt for ${order.order_number}`}
+          >
+            <Printer className="h-3.5 w-3.5" /> Receipt
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${order.order_number}`}>
@@ -495,6 +575,31 @@ export default function OrdersPage() {
         onConfirm={(reason) => {
           if (cancelOrder) cancelMutation.mutate({ id: cancelOrder.id, reason })
         }}
+      />
+
+      <RecordOrderPaymentDialog
+        key={paymentOrder?.id ?? 'payment-dialog'}
+        open={Boolean(paymentOrder)}
+        onOpenChange={(open) => {
+          if (!open) setPaymentOrder(null)
+        }}
+        orderNumber={paymentOrder?.order_number}
+        balanceDue={paymentOrder ? Math.max(0, Number(paymentOrder.total) - Number(paymentOrder.paid_amount)) : 0}
+        currency={currency}
+        loading={paymentMutation.isPending}
+        onConfirm={(payload) => paymentMutation.mutate(payload)}
+      />
+
+      <OrderReceiptDialog
+        open={receiptOrderId !== null}
+        onOpenChange={(open) => {
+          if (!open) setReceiptOrderId(null)
+        }}
+        order={receiptQuery.data ?? null}
+        loading={receiptQuery.isLoading}
+        error={receiptQuery.error}
+        onRetry={() => receiptQuery.refetch()}
+        currency={currency}
       />
     </div>
   )
