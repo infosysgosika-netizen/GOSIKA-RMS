@@ -6,6 +6,7 @@ import { KitchenLayout } from '@/components/layout/KitchenLayout'
 import { MenuLayout } from '@/components/layout/MenuLayout'
 import { ThemeLayout } from '@/components/layout/ThemeLayout'
 import { RequireAuth, RequirePlatformAdmin, RequireTenantUser } from '@/app/router/guards'
+import { AccountPortalLayout } from '@/app/router/AccountPortalLayout'
 import NotFoundPage from '@/app/router/NotFoundPage'
 
 import LoginPage from '@/modules/auth/pages/LoginPage'
@@ -92,6 +93,16 @@ export const router = createBrowserRouter([
     element: <RequireAuth />,
     children: [
       {
+        element: <ThemeLayout />,
+        children: [
+          {
+            path: '/account',
+            element: <AccountPortalLayout />,
+            children: [{ index: true, element: <AccountSecurityPage /> }],
+          },
+        ],
+      },
+      {
         element: <RequirePlatformAdmin />,
         children: [
           {
@@ -100,7 +111,6 @@ export const router = createBrowserRouter([
               {
                 element: <PlatformLayout />,
                 children: [
-                  { path: '/account', element: <AccountSecurityPage /> },
                   { path: '/platform', element: <PlatformDashboardPage /> },
                   { path: '/platform/billing', element: <PlatformBillingDashboardPage /> },
                   { path: '/platform/billing/reports', element: <PlatformBillingReportsPage /> },
@@ -135,7 +145,6 @@ export const router = createBrowserRouter([
               {
                 element: <AppLayout />,
                 children: [
-                  { path: '/account', element: <AccountSecurityPage /> },
                   { path: '/app', element: <DashboardPage /> },
                   { path: '/app/branches', element: <BranchesPage /> },
                   { path: '/app/staff', element: <StaffPage /> },
