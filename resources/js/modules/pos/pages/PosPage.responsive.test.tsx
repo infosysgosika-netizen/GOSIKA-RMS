@@ -312,6 +312,7 @@ describe('PosPage Responsive Behavior', () => {
       resolveCreate!({
         id: 500,
         order_number: 'ORD-500',
+        branch_id: 1,
         type: 'dine_in',
         status: 'pending',
         payment_status: 'unpaid',
@@ -321,6 +322,7 @@ describe('PosPage Responsive Behavior', () => {
         service_charge: 28,
         total: 344.4,
         paid_amount: 0,
+        notes: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         items: [],
