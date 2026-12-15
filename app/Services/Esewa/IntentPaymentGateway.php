@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Esewa;
 
 use Illuminate\Support\Facades\Http;
-use Illuminate\Http\Client\ConnectionException;
 use RuntimeException;
 
 class IntentPaymentGateway
@@ -71,13 +70,14 @@ class IntentPaymentGateway
         return $response;
     }
 
-    public function probe(string $url): void
+    public function probe(string $url, string $productCode, string $accessKey): void
     {
-        try {
-            $response = Http::acceptJson()->connectTimeout(5)->timeout(15)->post($url, []);
-        } catch (ConnectionException $exception) {
-            throw $exception;
-        }
+        $payload = $this->signedPayload([
+            'booking_id' => base64_encode('CONNECTIVITY-PROBE'),
+            'product_code' => $productCode,
+            'correlation_id' => '01K00000000000000000000000',
+        ], $accessKey, ['booking_id', 'product_code', 'correlation_id']);
+        $response = Http::acceptJson()->connectTimeout(5)->timeout(15)->post($url, $payload);
 
         if ($response->serverError()) {
             throw new RuntimeException('eSewa Intent endpoint returned a server error.');

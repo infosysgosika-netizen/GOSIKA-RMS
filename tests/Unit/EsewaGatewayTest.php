@@ -132,4 +132,27 @@ class EsewaGatewayTest extends TestCase
             $gateway->endpoint('sandbox', 'status'),
         );
     }
+
+    #[Test]
+    public function intent_connection_probe_sends_a_signed_status_request(): void
+    {
+        $url = 'https://rc-checkout.esewa.com.np/api/client/intent/payment/status';
+        $accessKey = 'intent-access-key';
+        Http::fake([$url => Http::response(['code' => 'IP-400'], 400)]);
+
+        (new IntentPaymentGateway)->probe($url, 'INTENT', $accessKey);
+
+        Http::assertSent(function (Request $request) use ($url, $accessKey): bool {
+            $payload = $request->data();
+
+            return $request->url() === $url
+                && $payload['product_code'] === 'INTENT'
+                && $payload['signed_field_names'] === 'booking_id,product_code,correlation_id'
+                && $payload['signature'] === (new IntentPaymentGateway)->sign(
+                    $payload,
+                    $accessKey,
+                    ['booking_id', 'product_code', 'correlation_id'],
+                );
+        });
+    }
 }

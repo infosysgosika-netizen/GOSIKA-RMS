@@ -14,6 +14,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class EsewaGatewayConfigurationController extends Controller
@@ -182,12 +183,23 @@ class EsewaGatewayConfigurationController extends Controller
                 if (! $configuration->intent_access_key) {
                     return ApiResponse::error('Save the Intent access key before testing.', 422);
                 }
-                $this->intent->probe($this->intent->endpoint($configuration->environment, 'status'));
+                $this->intent->probe(
+                    $this->intent->endpoint($configuration->environment, 'status'),
+                    $configuration->intent_product_code ?: $configuration->product_code,
+                    $configuration->intent_access_key,
+                );
             }
         } catch (ConnectionException|RequestException $exception) {
             $endpoint = $flow === 'epay'
                 ? $this->epay->statusUrl($configuration->environment)
                 : $this->intent->endpoint($configuration->environment, 'status');
+            Log::warning('Could not connect to configured eSewa endpoint.', [
+                'flow' => $flow,
+                'owner_type' => $ownerType,
+                'owner_id' => $ownerId,
+                'endpoint' => $endpoint,
+                'exception' => $exception->getMessage(),
+            ]);
 
             return ApiResponse::error(
                 'Could not connect to the configured eSewa endpoint: '.$endpoint.'. Check server DNS, outbound HTTPS access, firewall rules, and the selected environment.',
