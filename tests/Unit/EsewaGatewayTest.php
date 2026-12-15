@@ -121,4 +121,15 @@ class EsewaGatewayTest extends TestCase
         $callback['amount'] = '1';
         $this->assertFalse($gateway->verifyCallback($callback, 'intent-access-key'));
     }
+
+    #[Test]
+    public function intent_uses_the_official_sandbox_status_endpoint(): void
+    {
+        $gateway = new IntentPaymentGateway;
+
+        $this->assertSame(
+            'https://rc-checkout.esewa.com.np/api/client/intent/payment/status',
+            $gateway->endpoint('sandbox', 'status'),
+        );
+    }
 }

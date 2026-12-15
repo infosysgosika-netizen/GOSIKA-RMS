@@ -83,9 +83,7 @@ class EpayV2Gateway
         string $transactionUuid,
         string $totalAmount,
     ): array {
-        $url = $environment === 'production'
-            ? 'https://esewa.com.np/api/epay/transaction/status/'
-            : 'https://rc.esewa.com.np/api/epay/transaction/status/';
+        $url = $this->statusUrl($environment);
         $response = $this->http()->get($url, [
             'product_code' => $productCode,
             'total_amount' => $totalAmount,
@@ -108,9 +106,7 @@ class EpayV2Gateway
 
     public function probe(string $environment, string $productCode): void
     {
-        $url = $environment === 'production'
-            ? 'https://esewa.com.np/api/epay/transaction/status/'
-            : 'https://rc.esewa.com.np/api/epay/transaction/status/';
+        $url = $this->statusUrl($environment);
         $response = $this->http()->get($url, [
             'product_code' => $productCode,
             'total_amount' => '1.00',
@@ -119,6 +115,16 @@ class EpayV2Gateway
         if ($response->serverError()) {
             throw new RuntimeException('eSewa status endpoint returned a server error.');
         }
+        if ($response->notFound()) {
+            throw new RuntimeException('The configured eSewa status endpoint was not found.');
+        }
+    }
+
+    public function statusUrl(string $environment): string
+    {
+        return $environment === 'production'
+            ? 'https://esewa.com.np/api/epay/transaction/status/'
+            : 'https://rc.esewa.com.np/api/epay/transaction/status/';
     }
 
     public function sameAmount(mixed $actual, string $expected): bool

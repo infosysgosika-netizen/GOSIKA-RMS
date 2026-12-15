@@ -82,10 +82,14 @@ class EsewaGatewayConfigurationController extends Controller
         $configuration = $this->configuration($ownerType, $ownerId);
         $epaySecret = $validated['epay_secret_key'] ?? null;
         $intentKey = $validated['intent_access_key'] ?? null;
+        $requestedIntentProductCode = trim((string) ($validated['intent_product_code'] ?? ''));
+        $intentProductCode = $requestedIntentProductCode !== ''
+            ? $requestedIntentProductCode
+            : ($validated['environment'] === 'sandbox' ? 'INTENT' : $validated['product_code']);
         $credentialsChanged = ($epaySecret !== null && trim($epaySecret) !== '' && $epaySecret !== $configuration->epay_secret_key)
             || ($intentKey !== null && trim($intentKey) !== '' && $intentKey !== $configuration->intent_access_key)
             || $validated['product_code'] !== $configuration->product_code
-            || ($validated['intent_product_code'] ?? null) !== $configuration->intent_product_code
+            || $intentProductCode !== $configuration->intent_product_code
             || $validated['environment'] !== $configuration->environment;
 
         if ($validated['enabled'] && (
@@ -99,7 +103,7 @@ class EsewaGatewayConfigurationController extends Controller
         $configuration->fill([
             'environment' => $validated['environment'],
             'product_code' => trim($validated['product_code']),
-            'intent_product_code' => trim((string) ($validated['intent_product_code'] ?? $configuration->intent_product_code ?? $validated['product_code'])),
+            'intent_product_code' => $intentProductCode,
             'enabled' => $validated['enabled'],
             'epay_enabled' => $validated['epay_enabled'],
             'intent_enabled' => $validated['intent_enabled'],
@@ -181,7 +185,14 @@ class EsewaGatewayConfigurationController extends Controller
                 $this->intent->probe($this->intent->endpoint($configuration->environment, 'status'));
             }
         } catch (ConnectionException|RequestException $exception) {
-            return ApiResponse::error('Could not connect to the configured eSewa endpoint.', 502);
+            $endpoint = $flow === 'epay'
+                ? $this->epay->statusUrl($configuration->environment)
+                : $this->intent->endpoint($configuration->environment, 'status');
+
+            return ApiResponse::error(
+                'Could not connect to the configured eSewa endpoint: '.$endpoint.'. Check server DNS, outbound HTTPS access, firewall rules, and the selected environment.',
+                502,
+            );
         } catch (RuntimeException $exception) {
             return ApiResponse::error('The configured eSewa endpoint could not be tested.', 502);
         }
@@ -204,6 +215,7 @@ class EsewaGatewayConfigurationController extends Controller
                 'owner_id' => $ownerId,
                 'environment' => 'sandbox',
                 'product_code' => 'EPAYTEST',
+                'intent_product_code' => 'INTENT',
             ],
         );
     }

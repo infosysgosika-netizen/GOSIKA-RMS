@@ -33,7 +33,7 @@ interface EsewaConfigurationForm extends EsewaConfiguration {
 const blankConfiguration: EsewaConfigurationForm = {
   environment: 'sandbox',
   product_code: 'EPAYTEST',
-  intent_product_code: 'EPAYTEST',
+  intent_product_code: 'INTENT',
   enabled: false,
   epay_enabled: true,
   intent_enabled: false,

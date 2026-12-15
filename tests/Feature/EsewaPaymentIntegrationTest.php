@@ -231,7 +231,7 @@ class EsewaPaymentIntegrationTest extends TestCase
         $this->assertSame('platform', $transaction->payment_owner_type);
         $this->assertNull($transaction->payment_owner_id);
         $this->assertSame('platform-private-secret', $transaction->credential_snapshot['secret_key']);
-        $this->assertDatabaseHas('subscription_invoices', ['id' => $invoiceId, 'status' => 'open']);
+        $this->assertDatabaseHas('subscription_invoices', ['id' => $invoiceId, 'status' => 'unpaid']);
         $this->assertDatabaseMissing('subscriptions', [
             'tenant_id' => $owner->tenant_id,
             'subscription_plan_id' => $plan->id,
