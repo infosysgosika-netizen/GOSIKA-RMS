@@ -7,13 +7,18 @@ import {
   Button,
   Card,
   CardContent,
-  Dialog,
   EmptyState,
   ErrorState,
   Input,
   PageHeader,
   Skeleton,
 } from '@/components/ui'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { getData } from '@/lib/api/client'
 import { coreOpsApi } from '../api'
 
@@ -242,7 +247,10 @@ export default function GeneralStockPage() {
       ) : null}
 
       <Dialog open={adjOpen} onOpenChange={setAdjOpen}>
-        <div className="mb-4 text-base font-semibold text-ink">Stock Adjustment</div>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Stock Adjustment</DialogTitle>
+          </DialogHeader>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -327,10 +335,14 @@ export default function GeneralStockPage() {
             </Button>
           </div>
         </form>
+        </DialogContent>
       </Dialog>
 
       <Dialog open={grnOpen} onOpenChange={setGrnOpen}>
-        <div className="mb-4 text-base font-semibold text-ink">Receive Goods (GRN)</div>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Receive Goods (GRN)</DialogTitle>
+          </DialogHeader>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -403,6 +415,7 @@ export default function GeneralStockPage() {
             </Button>
           </div>
         </form>
+        </DialogContent>
       </Dialog>
     </div>
   )

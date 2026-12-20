@@ -61,7 +61,16 @@ import BusinessOnboardingPage from '@/modules/business/pages/BusinessOnboardingP
 import ActiveModulesPage from '@/modules/business/pages/ActiveModulesPage'
 import RetailPosPage from '@/modules/retail/pages/RetailPosPage'
 import MobileScannerPage from '@/modules/retail/pages/MobileScannerPage'
+import BatchExpiryPage from '@/modules/retail/pages/BatchExpiryPage'
+import RetailOperationsPage from '@/modules/retail/pages/RetailOperationsPage'
 import BarcodeLabelsPage from '@/modules/products/pages/BarcodeLabelsPage'
+import GeneralStockPage from '@/modules/core-ops/pages/GeneralStockPage'
+import ExpensesPage from '@/modules/core-ops/pages/ExpensesPage'
+import LedgersPage from '@/modules/core-ops/pages/LedgersPage'
+import CatalogExtensionsPage from '@/modules/core-ops/pages/CatalogExtensionsPage'
+import ElectronicsServicePage from '@/modules/trade/pages/ElectronicsServicePage'
+import TradeOrdersPage from '@/modules/trade/pages/TradeOrdersPage'
+import ServiceBookingsPage from '@/modules/trade/pages/ServiceBookingsPage'
 import SalesRegisterPage from '@/modules/sales/pages/SalesRegisterPage'
 import FiscalOverviewPage from '@/modules/fiscal/pages/FiscalOverviewPage'
 import BusinessCategoriesPage from '@/modules/platform/pages/BusinessCategoriesPage'
@@ -179,6 +188,7 @@ export const router = createBrowserRouter([
                   { path: '/app/staff/roles', element: <RolesPage /> },
                   { path: '/app/products', element: <ProductsPage /> },
                   { path: '/app/products/barcodes', element: <BarcodeLabelsPage /> },
+                  { path: '/app/catalog/extensions', element: <CatalogExtensionsPage /> },
                   { path: '/app/categories', element: <CategoriesPage /> },
                   { path: '/app/tables', element: <TablesPage /> },
                   { path: '/app/orders', element: <OrdersPage /> },
@@ -192,8 +202,16 @@ export const router = createBrowserRouter([
                   { path: '/app/inventory/purchase-orders', element: <PurchaseOrdersPage /> },
                   { path: '/app/inventory/movements', element: <StockMovementsPage /> },
                   { path: '/app/inventory/wastage', element: <WastagePage /> },
+                  { path: '/app/inventory/general-stock', element: <GeneralStockPage /> },
+                  { path: '/app/inventory/batches', element: <BatchExpiryPage /> },
+                  { path: '/app/retail/operations', element: <RetailOperationsPage /> },
+                  { path: '/app/electronics/devices', element: <ElectronicsServicePage /> },
+                  { path: '/app/trade/orders', element: <TradeOrdersPage /> },
+                  { path: '/app/services/bookings', element: <ServiceBookingsPage /> },
                   { path: '/app/payments', element: <PaymentsPage /> },
                   { path: '/app/payments/shifts', element: <ShiftsPage /> },
+                  { path: '/app/finance/expenses', element: <ExpensesPage /> },
+                  { path: '/app/finance/ledgers', element: <LedgersPage /> },
                   { path: '/app/reports', element: <ReportsPage /> },
                   { path: '/app/settings', element: <SettingsPage /> },
                   { path: '/app/onboarding', element: <BusinessOnboardingPage /> },

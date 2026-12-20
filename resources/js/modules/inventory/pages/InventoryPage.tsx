@@ -30,6 +30,7 @@ import { normalizeApiError } from '@/lib/api/client'
 import { PERMISSIONS } from '@/lib/permissions'
 import { formatCurrency } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
+import { getIndustryFormPreset } from '@/config/industry-workspaces'
 import type { Ingredient } from '@/types'
 import { inventoryApi } from '../api'
 
@@ -39,10 +40,11 @@ export default function InventoryPage() {
   const activeBranchId = useAuthStore((s) => s.activeBranchId)
   const currency = user?.tenant?.currency ?? 'NPR'
   const canManage = useAuthStore((s) => s.hasPermission(PERMISSIONS.INVENTORY_MANAGE))
-  const enabledModules = (user?.tenant as { enabled_modules?: string[] } | null | undefined)?.enabled_modules ?? ['restaurant']
-  const isRestaurant = enabledModules.includes('restaurant')
-  const itemLabel = isRestaurant ? 'ingredient' : 'stock item'
-  const itemTitle = isRestaurant ? 'Ingredient' : 'Stock item'
+  const businessType = (user?.tenant as { business_type?: string } | null | undefined)?.business_type
+  const isRestaurant = businessType === 'restaurant'
+  const preset = getIndustryFormPreset(businessType)
+  const itemLabel = preset.stockItemLabel
+  const itemTitle = preset.stockItemTitle
 
   const [search, setSearch] = useState('')
   const [lowStockOnly, setLowStockOnly] = useState(false)
@@ -141,8 +143,12 @@ export default function InventoryPage() {
     setEditTarget(null)
     setName('')
     setSku('')
-    setUnit(unitsQuery.data?.[0]?.abbreviation ?? 'kg')
-    setReorderLevel('3')
+    const availableUnits = unitsQuery.data ?? []
+    const preferred = availableUnits.find(
+      (u) => u.abbreviation.toLowerCase() === preset.defaultUnit.toLowerCase(),
+    )
+    setUnit(preferred?.abbreviation ?? availableUnits[0]?.abbreviation ?? preset.defaultUnit)
+    setReorderLevel(preset.defaultReorderLevel)
     setCostPerUnit('0')
     setIngredientDialogOpen(true)
   }
@@ -341,7 +347,7 @@ export default function InventoryPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                placeholder={isRestaurant ? 'e.g. Chicken Breast' : 'e.g. Cotton Kurta (M)'}
+                placeholder={preset.stockPlaceholder}
               />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">

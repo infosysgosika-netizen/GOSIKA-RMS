@@ -12,6 +12,8 @@ Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
     require __DIR__.'/restaurant/orders.php';
     require __DIR__.'/restaurant/inventory.php';
     require __DIR__.'/restaurant/general_inventory.php';
+    require __DIR__.'/restaurant/retail_specializations.php';
+    require __DIR__.'/restaurant/trade_services.php';
     require __DIR__.'/restaurant/sales.php';
     require __DIR__.'/restaurant/ledgers.php';
     require __DIR__.'/restaurant/fiscal.php';

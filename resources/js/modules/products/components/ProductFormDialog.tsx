@@ -26,6 +26,8 @@ import type { Category, Product } from '@/types'
 import { productApi, productKeys } from '@/modules/products/api'
 import type { ProductPayload } from '@/modules/products/types'
 import { isValidImageReference } from '@/modules/media/validation'
+import { useAuthStore } from '@/stores/auth-store'
+import { getIndustryFormPreset } from '@/config/industry-workspaces'
 
 const variantSchema = z.object({
   id: z.number().optional(),
@@ -205,6 +207,11 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
     },
   })
 
+  const businessType = useAuthStore(
+    (s) => (s.user?.tenant as { business_type?: string } | null | undefined)?.business_type,
+  )
+  const preset = getIndustryFormPreset(businessType)
+
   const onSubmit = (values: ProductFormValues) => mutation.mutate(toPayload(values))
 
   return (
@@ -213,9 +220,9 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="border-b border-line px-6 pb-4 pt-6">
             <DialogHeader className="mb-0">
-              <DialogTitle>{product ? 'Edit product' : 'Add product'}</DialogTitle>
+              <DialogTitle>{product ? `Edit ${preset.productTitle.toLowerCase()}` : `Add ${preset.productTitle.toLowerCase()}`}</DialogTitle>
               <DialogDescription>
-                Menu details, pricing and availability. Variants and modifier groups are optional.
+                {preset.productSubtitle}
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -224,11 +231,11 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
             <section className="rounded-xl border border-line bg-[#FAFBF8]/70 p-4">
               <SectionHeading
                 title="Basics"
-                description="The information guests and staff see on the menu."
+                description={preset.showPrepTime ? 'The information guests and staff see on the menu.' : 'Core item details shown on POS, invoices, and catalog.'}
               />
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField label="Product name" required error={errors.name?.message} className="sm:col-span-2">
-                  <Input placeholder="e.g. Chicken Momo" invalid={Boolean(errors.name)} {...register('name')} />
+                <FormField label={`${preset.productTitle} name`} required error={errors.name?.message} className="sm:col-span-2">
+                  <Input placeholder={preset.productPlaceholder} invalid={Boolean(errors.name)} {...register('name')} />
                 </FormField>
                 <FormField label="Category" required error={errors.category_id?.message}>
                   <Select invalid={Boolean(errors.category_id)} {...register('category_id', { valueAsNumber: true })}>
@@ -240,25 +247,27 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                     ))}
                   </Select>
                 </FormField>
-                <FormField label="SKU" error={errors.sku?.message} hint="Internal kitchen or POS code">
-                  <Input placeholder="MOMO-CHK" {...register('sku')} />
+                <FormField label="SKU" error={errors.sku?.message} hint={preset.skuHint}>
+                  <Input placeholder={preset.skuPlaceholder} {...register('sku')} />
                 </FormField>
                 <FormField label="Barcode" error={errors.barcode?.message}>
                   <Input placeholder="Optional" {...register('barcode')} />
                 </FormField>
-                <FormField label="Preparation time (min)" error={errors.preparation_time?.message}>
-                  <Input
-                    type="number"
-                    min={0}
-                    step={1}
-                    invalid={Boolean(errors.preparation_time)}
-                    {...register('preparation_time', { valueAsNumber: true })}
-                  />
-                </FormField>
+                {preset.showPrepTime ? (
+                  <FormField label="Preparation time (min)" error={errors.preparation_time?.message}>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      invalid={Boolean(errors.preparation_time)}
+                      {...register('preparation_time', { valueAsNumber: true })}
+                    />
+                  </FormField>
+                ) : null}
                 <FormField label="Description" className="sm:col-span-2 lg:col-span-3">
                   <Textarea
                     rows={2}
-                    placeholder="Short description shown in the menu and POS…"
+                    placeholder={preset.descriptionPlaceholder}
                     {...register('description')}
                   />
                 </FormField>
@@ -320,7 +329,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                         checked={field.value}
                         onChange={field.onChange}
                         label="Available"
-                        description="Show on POS & menu"
+                        description={preset.availableHint}
                       />
                     )}
                   />
@@ -332,7 +341,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                         checked={field.value}
                         onChange={field.onChange}
                         label="Track stock"
-                        description="Deduct ingredients"
+                        description={preset.trackStockHint}
                       />
                     )}
                   />
@@ -345,7 +354,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                 <SectionHeading
                   icon={<Layers3 className="h-4 w-4" />}
                   title="Variants"
-                  description="Sizes or portions that override the base price."
+                  description={preset.variantDescription}
                 />
                 <Button type="button" variant="secondary" size="sm" onClick={() => variantsArray.append({ name: '', sku: '', price: 0, cost_price: 0 })}>
                   <Plus className="h-3.5 w-3.5" /> Add variant
@@ -354,7 +363,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
 
               {variantsArray.fields.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-dashed border-line bg-surface px-4 py-5 text-center text-xs text-muted">
-                  No variants — the base price applies to every order.
+                  No variants — the base price applies to every sale.
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
@@ -363,7 +372,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_auto]">
                         <FormField label="Variant name" error={errors.variants?.[index]?.name?.message}>
                           <Input
-                            placeholder="e.g. Large"
+                            placeholder={preset.variantPlaceholder}
                             invalid={Boolean(errors.variants?.[index]?.name)}
                             {...register(`variants.${index}.name`)}
                           />
@@ -410,6 +419,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
               )}
             </section>
 
+            {preset.showModifiers ? (
             <section className="rounded-xl border border-line bg-[#FAFBF8]/70 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <SectionHeading
@@ -459,6 +469,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
                 </div>
               )}
             </section>
+            ) : null}
           </div>
 
           <DialogFooter className="border-t border-line px-6 py-4">
@@ -466,7 +477,7 @@ export function ProductFormDialog({ open, onOpenChange, product, categories }: P
               Cancel
             </Button>
             <Button type="submit" loading={mutation.isPending}>
-              {product ? 'Save changes' : 'Create product'}
+              {product ? 'Save changes' : `Create ${preset.productTitle.toLowerCase()}`}
             </Button>
           </DialogFooter>
         </form>

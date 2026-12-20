@@ -456,3 +456,224 @@ export function getIndustryWorkspace(code?: string | null): IndustryWorkspaceCon
   }
   return INDUSTRY_WORKSPACES.other_retail
 }
+
+export interface IndustryFormPreset {
+  stockItemLabel: string
+  stockItemTitle: string
+  stockPlaceholder: string
+  defaultUnit: string
+  defaultReorderLevel: string
+  productTitle: string
+  productSubtitle: string
+  productPlaceholder: string
+  skuPlaceholder: string
+  skuHint: string
+  descriptionPlaceholder: string
+  availableHint: string
+  trackStockHint: string
+  variantDescription: string
+  variantPlaceholder: string
+  showPrepTime: boolean
+  showModifiers: boolean
+}
+
+const DEFAULT_FORM_PRESET: IndustryFormPreset = {
+  stockItemLabel: 'stock item',
+  stockItemTitle: 'Stock item',
+  stockPlaceholder: 'e.g. Classic Notebook A5',
+  defaultUnit: 'pcs',
+  defaultReorderLevel: '5',
+  productTitle: 'Product',
+  productSubtitle: 'Product details, SKU, barcode, pricing, and availability.',
+  productPlaceholder: 'e.g. Classic Notebook A5',
+  skuPlaceholder: 'NB-A5-001',
+  skuHint: 'Internal product or POS code',
+  descriptionPlaceholder: 'Short description shown on POS and catalog…',
+  availableHint: 'Show on POS',
+  trackStockHint: 'Track quantity on hand',
+  variantDescription: 'Options that override the base price or SKU.',
+  variantPlaceholder: 'e.g. Large / Pack of 6',
+  showPrepTime: false,
+  showModifiers: false,
+}
+
+const INDUSTRY_FORM_PRESETS: Record<BusinessTypeCode, IndustryFormPreset> = {
+  restaurant: {
+    stockItemLabel: 'ingredient',
+    stockItemTitle: 'Ingredient',
+    stockPlaceholder: 'e.g. Chicken Breast',
+    defaultUnit: 'kg',
+    defaultReorderLevel: '3',
+    productTitle: 'Menu item',
+    productSubtitle: 'Menu details, pricing and availability. Variants and modifier groups are optional.',
+    productPlaceholder: 'e.g. Chicken Momo',
+    skuPlaceholder: 'MOMO-CHK',
+    skuHint: 'Internal kitchen or POS code',
+    descriptionPlaceholder: 'Short description shown in the menu and POS…',
+    availableHint: 'Show on POS & menu',
+    trackStockHint: 'Deduct ingredients',
+    variantDescription: 'Sizes or portions that override the base price.',
+    variantPlaceholder: 'e.g. Large / Half Plate',
+    showPrepTime: true,
+    showModifiers: true,
+  },
+  general_store: {
+    ...DEFAULT_FORM_PRESET,
+    stockPlaceholder: 'e.g. Wai Wai Noodles 75g',
+    productPlaceholder: 'e.g. Himalayan Tea 500g',
+    skuPlaceholder: 'TEA-500G',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '10',
+    variantPlaceholder: 'e.g. 500g / 1kg Pack',
+  },
+  grocery: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'grocery item',
+    stockItemTitle: 'Grocery item',
+    stockPlaceholder: 'e.g. Basmati Rice 25kg Bag',
+    productPlaceholder: 'e.g. Fresh Apple (Fuji)',
+    skuPlaceholder: 'GRC-RICE-25',
+    defaultUnit: 'kg',
+    defaultReorderLevel: '10',
+    variantPlaceholder: 'e.g. 1 kg / 5 kg / Carton',
+  },
+  fashion: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'apparel item',
+    stockItemTitle: 'Apparel item',
+    stockPlaceholder: 'e.g. Cotton Kurta (M / Navy)',
+    productTitle: 'Apparel style',
+    productPlaceholder: 'e.g. Pashmina Shawl Classic',
+    skuPlaceholder: 'FSH-SHL-01',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '5',
+    variantDescription: 'Sizes and colours with their own SKU and price.',
+    variantPlaceholder: 'e.g. M / Black',
+  },
+  footwear: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'shoe stock item',
+    stockItemTitle: 'Shoe stock item',
+    stockPlaceholder: 'e.g. Runner Pro (EU 41 / Black)',
+    productTitle: 'Shoe model',
+    productPlaceholder: 'e.g. Classic Leather Loafer',
+    skuPlaceholder: 'FTW-LOAF-41',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '3',
+    variantDescription: 'EU/UK/US sizes and colours with individual SKU & price.',
+    variantPlaceholder: 'e.g. EU 41 / Black',
+  },
+  electronics: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'device / part',
+    stockItemTitle: 'Device / part',
+    stockPlaceholder: 'e.g. Type-C Fast Charger 20W',
+    productTitle: 'Device / accessory',
+    productPlaceholder: 'e.g. Smartphone X Pro 128GB',
+    skuPlaceholder: 'ELC-SPX-128',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '2',
+    variantDescription: 'Storage, RAM, or colour options.',
+    variantPlaceholder: 'e.g. 8GB / 256GB / Black',
+  },
+  wholesale: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'bulk item',
+    stockItemTitle: 'Bulk item',
+    stockPlaceholder: 'e.g. Sunflower Oil 1L (Carton)',
+    productTitle: 'Bulk product',
+    productPlaceholder: 'e.g. Refined Flour 50kg Sack',
+    skuPlaceholder: 'WHL-FLR-50',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '20',
+    variantPlaceholder: 'e.g. Carton (12 pcs)',
+  },
+  hardware: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'material',
+    stockItemTitle: 'Material',
+    stockPlaceholder: 'e.g. Portland Cement 50kg Bag',
+    productTitle: 'Material',
+    productPlaceholder: 'e.g. TMT Steel Bar 12mm',
+    skuPlaceholder: 'HWD-TMT-12',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '10',
+    variantPlaceholder: 'e.g. 12mm / 4ft × 8ft Sheet',
+  },
+  cosmetics: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'beauty item',
+    stockItemTitle: 'Beauty item',
+    stockPlaceholder: 'e.g. Matte Foundation Shade 02',
+    productTitle: 'Beauty product',
+    productPlaceholder: 'e.g. Hydrating Serum 30ml',
+    skuPlaceholder: 'COS-SRM-30',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '5',
+    variantDescription: 'Shades, volumes, or fragrances with separate SKU & price.',
+    variantPlaceholder: 'e.g. Shade 02 / 30ml',
+  },
+  furniture: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'furniture item',
+    stockItemTitle: 'Furniture item',
+    stockPlaceholder: 'e.g. Solid Teak Dining Chair',
+    productTitle: 'Furniture item',
+    productPlaceholder: 'e.g. 6-Seater Teak Dining Table',
+    skuPlaceholder: 'FRN-DNT-06',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '1',
+    variantDescription: 'Wood finish, colour, or size options.',
+    variantPlaceholder: 'e.g. Walnut Finish / Queen Size',
+  },
+  appliances: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'appliance',
+    stockItemTitle: 'Appliance',
+    stockPlaceholder: 'e.g. 43" 4K Smart LED TV',
+    productTitle: 'Appliance',
+    productPlaceholder: 'e.g. Inverter Refrigerator 300L',
+    skuPlaceholder: 'APP-REF-300',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '2',
+    variantPlaceholder: 'e.g. 300L / Silver',
+  },
+  services: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'supply item',
+    stockItemTitle: 'Supply item',
+    stockPlaceholder: 'e.g. Thermal Paste Tube',
+    productTitle: 'Service',
+    productSubtitle: 'Service details, standard rate, and availability. Stock tracking is optional.',
+    productPlaceholder: 'e.g. Laptop Full Servicing',
+    skuPlaceholder: 'SRV-LAP-01',
+    skuHint: 'Internal service code',
+    descriptionPlaceholder: 'Scope of service shown on invoices…',
+    trackStockHint: 'Optional supplies only',
+    variantDescription: 'Tiers, durations, or packages.',
+    variantPlaceholder: 'e.g. Standard / Express',
+  },
+  pharmacy: {
+    ...DEFAULT_FORM_PRESET,
+    stockItemLabel: 'medicine',
+    stockItemTitle: 'Medicine',
+    stockPlaceholder: 'e.g. Paracetamol 500mg Strip',
+    productTitle: 'Medicine',
+    productSubtitle: 'Medicine name, SKU, barcode, pricing, and tax details. Track batches in Batch & Expiry.',
+    productPlaceholder: 'e.g. Amoxicillin 500mg Capsule',
+    skuPlaceholder: 'MED-AMX-500',
+    skuHint: 'Internal medicine code',
+    defaultUnit: 'pcs',
+    defaultReorderLevel: '20',
+    variantDescription: 'Pack sizes or strengths.',
+    variantPlaceholder: 'e.g. Strip of 10 / Box of 100',
+  },
+  other_retail: DEFAULT_FORM_PRESET,
+}
+
+export function getIndustryFormPreset(code?: string | null): IndustryFormPreset {
+  if (code && code in INDUSTRY_FORM_PRESETS) {
+    return INDUSTRY_FORM_PRESETS[code as BusinessTypeCode]
+  }
+  return DEFAULT_FORM_PRESET
+}
