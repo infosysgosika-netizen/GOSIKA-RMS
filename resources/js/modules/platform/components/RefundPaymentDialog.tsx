@@ -66,7 +66,7 @@ export function RefundPaymentDialog({
           </DialogTitle>
           <DialogDescription>
             {payment
-              ? `${payment.tenant?.name ?? 'Restaurant'} · ${payment.reference} · paid ${formatCurrency(
+              ? `${payment.tenant?.name ?? 'Business'} · ${payment.reference} · paid ${formatCurrency(
                   payment.amount,
                   payment.currency,
                 )}`

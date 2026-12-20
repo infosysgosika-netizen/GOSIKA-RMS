@@ -6,12 +6,16 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\BusinessType;
 use App\Models\Order;
 use App\Models\RestaurantSetting;
 use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\Tenant;
+use App\Models\TenantBusinessProfile;
+use App\Models\TenantModule;
 use App\Models\User;
+use App\Services\BusinessModuleService;
 use App\Services\PlanEntitlementService;
 use App\Services\TenantProvisioningService;
 use App\Support\ApiResponse;
@@ -31,6 +35,7 @@ class PlatformRestaurantController extends Controller
     public function __construct(
         private readonly TenantProvisioningService $provisioning,
         private readonly PlanEntitlementService $entitlements,
+        private readonly BusinessModuleService $businessModules,
     ) {
     }
 
@@ -59,6 +64,30 @@ class PlatformRestaurantController extends Controller
             $query->whereHas('subscriptions', fn ($q) => $q->where('subscription_plan_id', $planId)->whereIn('status', ['active', 'trialing']));
         }
 
+        if ($businessTypeCode = $request->string('business_type')->trim()->value()) {
+            $matchingTenantIds = TenantBusinessProfile::query()
+                ->withoutGlobalScope('tenant')
+                ->where('is_primary', true)
+                ->whereHas('businessType', fn ($q) => $q->where('code', $businessTypeCode))
+                ->pluck('tenant_id')
+                ->all();
+
+            if ($businessTypeCode === 'restaurant') {
+                $tenantsWithAnyProfile = TenantBusinessProfile::query()
+                    ->withoutGlobalScope('tenant')
+                    ->where('is_primary', true)
+                    ->pluck('tenant_id')
+                    ->all();
+
+                $query->where(function ($q) use ($matchingTenantIds, $tenantsWithAnyProfile) {
+                    $q->whereIn('id', $matchingTenantIds)
+                        ->orWhereNotIn('id', $tenantsWithAnyProfile);
+                });
+            } else {
+                $query->whereIn('id', $matchingTenantIds ?: [-1]);
+            }
+        }
+
         $sortBy = in_array($request->string('sort_by')->value(), ['name', 'status', 'created_at'], true)
             ? $request->string('sort_by')->value()
             : 'created_at';
@@ -82,14 +111,27 @@ class PlatformRestaurantController extends Controller
             'city' => ['nullable', 'string', 'max:80'],
             'plan_id' => ['required', 'exists:subscription_plans,id'],
             'trial_days' => ['nullable', 'integer', 'min:0', 'max:90'],
+            'business_type_code' => ['nullable', 'string', Rule::exists('business_types', 'code')],
         ]);
 
         $result = $this->provisioning->provision($validated);
         $tenant = $result['tenant']->load(['activeSubscription.plan'])->loadCount(['branches', 'users as staff_count']);
 
-        AuditLogger::log('tenant.created', "Registered restaurant {$tenant->name}", $tenant, ['plan_id' => $validated['plan_id']], $request);
+        $categoryCode = $validated['business_type_code'] ?? 'restaurant';
+        $businessType = BusinessType::query()->where('code', $categoryCode)->first();
+        if ($businessType) {
+            $this->businessModules->setPrimaryBusinessType($tenant, $businessType, [
+                'legal_name' => $tenant->name,
+                'onboarding_completed_at' => now(),
+            ], $request->user());
+        }
 
-        return ApiResponse::created($this->presentRestaurant($tenant), 'Restaurant workspace created.');
+        AuditLogger::log('tenant.created', "Registered business {$tenant->name}", $tenant, [
+            'plan_id' => $validated['plan_id'],
+            'business_type' => $categoryCode,
+        ], $request);
+
+        return ApiResponse::created($this->presentRestaurant($tenant), 'Business workspace created.');
     }
 
     public function show(int $id): JsonResponse
@@ -368,12 +410,27 @@ class PlatformRestaurantController extends Controller
     private function presentRestaurant(Tenant $tenant): array
     {
         $sub = $tenant->activeSubscription;
+        $primaryProfile = TenantBusinessProfile::query()
+            ->withoutGlobalScope('tenant')
+            ->with('businessType')
+            ->where('tenant_id', $tenant->id)
+            ->where('is_primary', true)
+            ->first();
+
+        $enabledModulesCount = TenantModule::query()
+            ->withoutGlobalScope('tenant')
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'enabled')
+            ->count();
 
         return [
             'id' => $tenant->id,
             'uuid' => $tenant->uuid,
             'name' => $tenant->name,
             'slug' => $tenant->slug,
+            'business_type_code' => $primaryProfile?->businessType?->code ?? 'restaurant',
+            'business_type_name' => $primaryProfile?->businessType?->name ?? 'Restaurant & Cafe',
+            'enabled_modules_count' => $enabledModulesCount > 0 ? $enabledModulesCount : count($this->businessModules->enabledModuleKeys($tenant)),
             'owner_name' => $tenant->owner_name,
             'owner_email' => $tenant->owner_email,
             'phone' => $tenant->phone,

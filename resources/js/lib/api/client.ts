@@ -67,7 +67,7 @@ export function normalizeApiError(error: unknown): ValidationErrorShape {
     }
     if (!error.response) {
       return {
-        message: 'Cannot reach the GOSIKA RMS server. Check your connection and try again.',
+        message: 'Cannot reach the GOSIKA server. Check your connection and try again.',
         errors: {},
       }
     }

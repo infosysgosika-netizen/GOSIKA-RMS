@@ -86,7 +86,7 @@ export interface OrderingSettings {
   taxRate: number
   requirePhone: boolean
   paymentMethods: PaymentMethodOption[]
-  esewaFlows?: Array<'epay' | 'intent'>
+  esewaFlows?: Array<'epay'>
   allowDineIn: boolean
   allowTakeaway: boolean
   allowDelivery: boolean
@@ -149,7 +149,6 @@ export interface PublicOrderPayload {
   customer: { name: string; phone: string | null; email: string | null }
   notes: string | null
   payment_method: string
-  payment_flow?: 'epay' | 'intent'
 }
 
 export interface PublicOrderResult {
@@ -160,12 +159,10 @@ export interface PublicOrderResult {
   total: number | null
   estimatedReadyAt: string | null
   payment?: {
-    flow: 'epay' | 'intent'
+    flow: 'epay'
     transaction_uuid: string
     form_url?: string
     fields?: Record<string, string>
-    deeplink?: string
-    booking_id?: string
   }
 }
 

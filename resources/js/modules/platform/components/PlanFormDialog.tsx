@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +15,8 @@ import { FormField } from '@/components/ui/form-field'
 import { Input, Switch, Textarea } from '@/components/ui/input'
 import { slugify } from '@/lib/utils'
 import type { SubscriptionPlan } from '@/types'
+import { BusinessCategorySelect } from './BusinessCategorySelect'
+import { platformApi } from '../api'
 import type { PlanFeatureInput, PlanFeatureOption, PlanPayload } from '../types'
 
 interface FeatureRow {
@@ -21,6 +25,7 @@ interface FeatureRow {
 
 interface FormState {
   name: string
+  business_type_code: string
   description: string
   monthly_price: string
   annual_price: string
@@ -34,6 +39,7 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   name: '',
+  business_type_code: '',
   description: '',
   monthly_price: '',
   annual_price: '',
@@ -62,6 +68,7 @@ function planToForm(plan: SubscriptionPlan | null, featureCatalog: PlanFeatureOp
 
   return {
     name: plan.name,
+    business_type_code: (plan as { business_type_code?: string | null }).business_type_code ?? '',
     description: plan.description ?? '',
     monthly_price: String(plan.monthly_price ?? ''),
     annual_price: String(plan.annual_price ?? ''),
@@ -91,6 +98,16 @@ export function PlanFormDialog({
 }) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const categoryFeaturesQuery = useQuery({
+    queryKey: ['platform', 'plan-features', form.business_type_code || 'all'],
+    queryFn: () => platformApi.listPlanFeatures(form.business_type_code || undefined),
+    enabled: open && Boolean(form.business_type_code),
+  })
+
+  const activeFeatures: PlanFeatureOption[] = form.business_type_code
+    ? (categoryFeaturesQuery.data ?? featureCatalog)
+    : featureCatalog
 
   useEffect(() => {
     if (open) {
@@ -146,8 +163,9 @@ export function PlanFormDialog({
     const maxStaff = parseLimit(form.max_staff)
     if (maxStaff === undefined) next.max_staff = 'Enter a whole number or leave blank'
 
-    const features: PlanFeatureInput[] = featureCatalog
-      .filter((feature) => form.enabledFeatureKeys.includes(feature.key))
+    const activeKeys = new Set(activeFeatures.map((f) => f.key))
+    const features: PlanFeatureInput[] = activeFeatures
+      .filter((feature) => form.enabledFeatureKeys.includes(feature.key) && activeKeys.has(feature.key))
       .map((feature) => ({
         key: feature.key,
         label: feature.label,
@@ -173,6 +191,7 @@ export function PlanFormDialog({
 
     return {
       name,
+      business_type_code: form.business_type_code || null,
       description: form.description.trim() || undefined,
       monthly_price: monthly,
       annual_price: annual,
@@ -197,7 +216,7 @@ export function PlanFormDialog({
         <DialogHeader>
           <DialogTitle>{plan ? `Edit ${plan.name}` : 'Create a plan'}</DialogTitle>
           <DialogDescription>
-            Plans define pricing, branch and staff limits, and the features restaurants can use.
+            Plans define pricing, branch and staff limits, and the features businesses can use.
           </DialogDescription>
         </DialogHeader>
 
@@ -217,7 +236,7 @@ export function PlanFormDialog({
                 checked={form.is_active}
                 onChange={(checked) => set('is_active', checked)}
                 label="Active plan"
-                description="Inactive plans cannot be assigned to new restaurants."
+                description="Inactive plans cannot be assigned to new businesses."
               />
             </div>
           </div>
@@ -229,6 +248,14 @@ export function PlanFormDialog({
               onChange={(event) => set('description', event.target.value)}
               placeholder="Who this plan is for and what it includes"
               className="min-h-[72px]"
+            />
+          </FormField>
+
+          <FormField label="Business category" htmlFor="plan-category" hint="Controls which modules/features are available in this plan. Leave as All categories for a universal plan.">
+            <BusinessCategorySelect
+              value={form.business_type_code}
+              onChange={(value) => set('business_type_code', value)}
+              className="w-full"
             />
           </FormField>
 
@@ -306,12 +333,41 @@ export function PlanFormDialog({
           </div>
 
           <div className="rounded-xl border border-line">
-            <div className="border-b border-line px-4 py-3">
-              <p className="text-[13px] font-semibold text-ink">Package features</p>
-              <p className="text-xs text-muted">Selected features control which restaurant pages and permissions this plan includes.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <div>
+                <p className="text-[13px] font-semibold text-ink">
+                  Package features {form.business_type_code ? `(${form.business_type_code.replace(/_/g, ' ')})` : '(All categories)'}
+                </p>
+                <p className="text-xs text-muted">
+                  Only features mapped to the selected category&apos;s modules appear here.{' '}
+                  <Link to="/platform/business-categories" className="font-semibold text-blue-600 hover:underline">
+                    Manage category modules
+                  </Link>
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => set('enabledFeatureKeys', activeFeatures.map((f) => f.key))}
+                  disabled={submitting}
+                >
+                  Select all
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => set('enabledFeatureKeys', [])}
+                  disabled={submitting}
+                >
+                  Clear
+                </Button>
+              </div>
             </div>
             <div className="grid gap-3 p-4 sm:grid-cols-2">
-              {featureCatalog.map((feature) => (
+              {activeFeatures.map((feature) => (
                 <div key={feature.key} className="rounded-lg border border-line bg-[#FAFBF8] p-3">
                   <Switch
                     checked={form.enabledFeatureKeys.includes(feature.key)}

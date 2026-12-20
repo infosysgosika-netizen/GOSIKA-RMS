@@ -35,6 +35,10 @@ export function Topbar({ variant = 'light', context = 'restaurant' }: TopbarProp
     event.preventDefault()
     const query = search.trim()
     if (!query) return
+    if (context === 'platform') {
+      navigate(`/platform/businesses?search=${encodeURIComponent(query)}`)
+      return
+    }
     navigate(`/app/orders?search=${encodeURIComponent(query)}`)
   }
 
@@ -74,7 +78,7 @@ export function Topbar({ variant = 'light', context = 'restaurant' }: TopbarProp
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={context === 'platform' ? 'Search restaurants…' : 'Search orders, customers…'}
+          placeholder={context === 'platform' ? 'Search businesses…' : 'Search orders, customers…'}
           className={
             dark
               ? 'h-9 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-[13px] text-white placeholder:text-white/35 focus:border-lime/50 focus:outline-none'

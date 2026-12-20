@@ -99,6 +99,7 @@ export interface PlatformDashboard {
   summary: PlatformDashboardSummary
   revenue_trend: SeriesPoint[]
   plan_distribution: PlanDistributionDatum[]
+  category_distribution?: Array<{ code: string; name: string; count: number; color: string }>
   recent_activities: PlatformActivity[]
   renewals: PlatformRenewal[]
 }
@@ -110,6 +111,9 @@ export interface PlatformDashboard {
 export interface PlatformRestaurant extends Restaurant {
   last_active_at?: string | null
   plan_name?: string | null
+  business_type_code?: string
+  business_type_name?: string
+  enabled_modules_count?: number
 }
 
 export interface CreateRestaurantPayload {
@@ -118,6 +122,7 @@ export interface CreateRestaurantPayload {
   owner_email: string
   phone?: string
   city?: string
+  business_type_code?: string
   plan_id: number
   trial_days: number
 }
@@ -214,6 +219,7 @@ export interface PlanFeatureInput {
 
 export interface PlanPayload {
   name: string
+  business_type_code?: string | null
   description?: string
   monthly_price: number
   annual_price: number

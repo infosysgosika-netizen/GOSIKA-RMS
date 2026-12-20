@@ -15,6 +15,7 @@ use App\Services\Billing\SubscriptionLifecycleService;
 use App\Services\Esewa\EsewaPaymentService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\TenantCategoryFilter;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
@@ -55,8 +56,18 @@ class PlatformPaymentController extends Controller
             $query->whereDate('created_at', '<=', $to);
         }
 
+        TenantCategoryFilter::apply($query, $request->string('business_type')->trim()->value());
+
         $paginator = $query->latest('created_at')->paginate(min(100, max(1, $request->integer('per_page', 15))));
-        $paginator->getCollection()->transform(fn (PlatformPayment $p) => $this->present($p));
+        $categoryMap = TenantCategoryFilter::mapForTenants($paginator->getCollection()->pluck('tenant_id')->all());
+        $paginator->getCollection()->transform(function (PlatformPayment $p) use ($categoryMap) {
+            $data = $this->present($p);
+            $cat = $categoryMap[$p->tenant_id] ?? ['code' => 'restaurant', 'name' => 'Restaurant & Cafe'];
+            $data['business_type_code'] = $cat['code'];
+            $data['business_type_name'] = $cat['name'];
+
+            return $data;
+        });
 
         return ApiResponse::paginated($paginator);
     }
@@ -169,6 +180,21 @@ class PlatformPaymentController extends Controller
 
         if (! $esewaTx) {
             return ApiResponse::error('No eSewa transaction UUID is associated with this payment.', 422);
+        }
+
+        $configuration = $esewaTx->configuration;
+        if ($esewaTx->gateway !== 'esewa'
+            || $esewaTx->payment_owner_type !== 'platform'
+            || $esewaTx->payment_owner_id !== null
+            || $esewaTx->payable_type !== SubscriptionInvoice::class
+            || (int) $esewaTx->payable_id !== (int) $payment->subscription_invoice_id
+            || $esewaTx->gateway_flow !== 'epay'
+            || ! $configuration
+            || $configuration->owner_key !== 'platform'
+            || $configuration->owner_type !== 'platform'
+            || $configuration->owner_id !== null
+            || number_format((float) $esewaTx->expected_amount, 2, '.', '') !== number_format((float) $payment->amount, 2, '.', '')) {
+            return ApiResponse::error('The eSewa transaction does not match this platform payment.', 422);
         }
 
         try {

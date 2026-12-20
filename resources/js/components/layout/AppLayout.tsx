@@ -1,7 +1,8 @@
+import { useMemo } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
-import { restaurantNav } from '@/app/navigation'
+import { getBusinessNav } from '@/app/navigation'
 import { useAuthStore } from '@/stores/auth-store'
 import { PlanUsageCard } from '@/components/layout/PlanUsageCard'
 import { useUiStore } from '@/stores/ui-store'
@@ -12,10 +13,13 @@ export function AppLayout() {
   const theme = useUiStore((s) => s.theme)
   const variant = theme === 'dark' ? 'dark' : 'light'
 
+  const businessType = (user?.tenant as { business_type?: string } | null | undefined)?.business_type
+  const navGroups = useMemo(() => getBusinessNav(businessType), [businessType])
+
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar
-        groups={restaurantNav}
+        groups={navGroups}
         variant={variant}
         homeTo="/app"
         footer={<PlanUsageCard />}
@@ -29,7 +33,7 @@ export function AppLayout() {
           <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-1 sm:flex-row">
             <span>© {new Date().getFullYear()} GOSIKA INFOSYS PVT. LTD. All rights reserved.</span>
             <span>
-              Signed in as <span className="font-medium text-ink">{user?.name}</span> · GOSIKA RMS v1.0
+              Signed in as <span className="font-medium text-ink">{user?.name}</span> · GOSIKA Business OS
             </span>
           </div>
         </footer>

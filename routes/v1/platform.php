@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Platform\PlatformAuditLogController;
 use App\Http\Controllers\Api\V1\Platform\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Platform\PlatformDashboardController;
 use App\Http\Controllers\Api\V1\Platform\PlatformInvoiceController;
+use App\Http\Controllers\Api\V1\Platform\PlatformModuleController;
 use App\Http\Controllers\Api\V1\Platform\PlatformPaymentController;
 use App\Http\Controllers\Api\V1\Platform\PlatformPlanController;
 use App\Http\Controllers\Api\V1\Platform\PlatformRestaurantController;
@@ -67,7 +68,6 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
     Route::post('/payments/{id}/refund', [PlatformPaymentController::class, 'refund'])->middleware('platform.permission:platform.payments.manage');
     Route::get('/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'showPlatform'])->middleware('platform.permission:platform.settings.view');
     Route::put('/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'updatePlatform'])->middleware('platform.permission:platform.settings.manage');
-    Route::post('/payment-gateways/esewa/reveal', [EsewaGatewayConfigurationController::class, 'revealPlatform'])->middleware('platform.permission:platform.settings.manage');
     Route::post('/payment-gateways/esewa/test', [EsewaGatewayConfigurationController::class, 'testPlatform'])->middleware('platform.permission:platform.settings.manage');
 
     Route::get('/analytics', [PlatformAnalyticsController::class, 'index'])->middleware('platform.permission:platform.analytics.view');
@@ -84,6 +84,13 @@ Route::middleware(['auth:sanctum', 'platform.admin'])->prefix('platform')->group
     Route::delete('/settings/logo', [PlatformSettingsController::class, 'deleteLogo'])->middleware('platform.permission:platform.settings.manage');
 
     Route::get('/audit-logs', [PlatformAuditLogController::class, 'index'])->middleware('platform.permission:platform.audit.view');
+
+    Route::get('/business-categories', [PlatformModuleController::class, 'businessCategories'])->middleware('platform.permission:platform.dashboard.view');
+    Route::post('/business-categories', [PlatformModuleController::class, 'storeBusinessCategory'])->middleware('platform.permission:platform.settings.manage');
+    Route::patch('/business-categories/{id}', [PlatformModuleController::class, 'updateBusinessCategory'])->middleware('platform.permission:platform.settings.manage');
+    Route::get('/modules', [PlatformModuleController::class, 'moduleRegistry'])->middleware('platform.permission:platform.dashboard.view');
+    Route::patch('/modules/{moduleKey}', [PlatformModuleController::class, 'updateModule'])->middleware('platform.permission:platform.settings.manage');
+    Route::get('/system-health', [PlatformModuleController::class, 'systemHealth'])->middleware('platform.permission:platform.dashboard.view');
 
     Route::get('/roles', [PlatformAccessController::class, 'roles'])->middleware('platform.permission:platform.roles.view');
     Route::get('/permissions', [PlatformAccessController::class, 'permissions'])->middleware('platform.permission:platform.roles.view');

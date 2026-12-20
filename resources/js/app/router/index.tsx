@@ -6,6 +6,7 @@ import { KitchenLayout } from '@/components/layout/KitchenLayout'
 import { MenuLayout } from '@/components/layout/MenuLayout'
 import { ThemeLayout } from '@/components/layout/ThemeLayout'
 import { RequireAuth, RequirePlatformAdmin, RequireTenantUser } from '@/app/router/guards'
+import { useAuthStore } from '@/stores/auth-store'
 import { AccountPortalLayout } from '@/app/router/AccountPortalLayout'
 import NotFoundPage from '@/app/router/NotFoundPage'
 
@@ -56,6 +57,16 @@ import PaymentsPage from '@/modules/payments/pages/PaymentsPage'
 import ShiftsPage from '@/modules/payments/pages/ShiftsPage'
 import ReportsPage from '@/modules/reports/pages/ReportsPage'
 import SettingsPage from '@/modules/settings/pages/SettingsPage'
+import BusinessOnboardingPage from '@/modules/business/pages/BusinessOnboardingPage'
+import ActiveModulesPage from '@/modules/business/pages/ActiveModulesPage'
+import RetailPosPage from '@/modules/retail/pages/RetailPosPage'
+import MobileScannerPage from '@/modules/retail/pages/MobileScannerPage'
+import BarcodeLabelsPage from '@/modules/products/pages/BarcodeLabelsPage'
+import SalesRegisterPage from '@/modules/sales/pages/SalesRegisterPage'
+import FiscalOverviewPage from '@/modules/fiscal/pages/FiscalOverviewPage'
+import BusinessCategoriesPage from '@/modules/platform/pages/BusinessCategoriesPage'
+import ModuleRegistryPage from '@/modules/platform/pages/ModuleRegistryPage'
+import SystemHealthPage from '@/modules/platform/pages/SystemHealthPage'
 import BillingPage from '@/modules/subscriptions/pages/BillingPage'
 import BillingInvoicesPage from '@/modules/subscriptions/pages/BillingInvoicesPage'
 import BillingInvoiceDetailPage from '@/modules/subscriptions/pages/BillingInvoiceDetailPage'
@@ -71,6 +82,18 @@ import KitchenPage from '@/modules/kitchen/pages/KitchenPage'
 // Public
 import PublicMenuPage from '@/modules/menu/pages/PublicMenuPage'
 import OrderTrackingPage from '@/modules/menu/pages/OrderTrackingPage'
+
+function SmartPosRoute() {
+  const user = useAuthStore((s) => s.user)
+  const enabledModules = (
+    user?.tenant as { enabled_modules?: string[] } | null | undefined
+  )?.enabled_modules ?? ['restaurant']
+
+  if (!enabledModules.includes('restaurant')) {
+    return <Navigate to="/pos/retail" replace />
+  }
+  return <PosPage />
+}
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
@@ -114,6 +137,8 @@ export const router = createBrowserRouter([
                   { path: '/platform', element: <PlatformDashboardPage /> },
                   { path: '/platform/billing', element: <PlatformBillingDashboardPage /> },
                   { path: '/platform/billing/reports', element: <PlatformBillingReportsPage /> },
+                  { path: '/platform/businesses', element: <RestaurantsPage /> },
+                  { path: '/platform/businesses/:id', element: <RestaurantDetailPage /> },
                   { path: '/platform/restaurants', element: <RestaurantsPage /> },
                   { path: '/platform/restaurants/:id', element: <RestaurantDetailPage /> },
                   { path: '/platform/subscriptions', element: <SubscriptionsPage /> },
@@ -130,6 +155,9 @@ export const router = createBrowserRouter([
                   { path: '/platform/settings/billing', element: <PlatformBillingSettingsPage /> },
                   { path: '/platform/audit-logs', element: <AuditLogsPage /> },
                   { path: '/platform/access', element: <PlatformAccessPage /> },
+                  { path: '/platform/business-categories', element: <BusinessCategoriesPage /> },
+                  { path: '/platform/modules', element: <ModuleRegistryPage /> },
+                  { path: '/platform/system-health', element: <SystemHealthPage /> },
                 ],
               },
             ],
@@ -150,10 +178,13 @@ export const router = createBrowserRouter([
                   { path: '/app/staff', element: <StaffPage /> },
                   { path: '/app/staff/roles', element: <RolesPage /> },
                   { path: '/app/products', element: <ProductsPage /> },
+                  { path: '/app/products/barcodes', element: <BarcodeLabelsPage /> },
                   { path: '/app/categories', element: <CategoriesPage /> },
                   { path: '/app/tables', element: <TablesPage /> },
                   { path: '/app/orders', element: <OrdersPage /> },
                   { path: '/app/orders/:id', element: <OrderDetailPage /> },
+                  { path: '/app/sales', element: <SalesRegisterPage /> },
+                  { path: '/app/fiscal', element: <FiscalOverviewPage /> },
                   { path: '/app/customers', element: <CustomersPage /> },
                   { path: '/app/inventory', element: <InventoryPage /> },
                   { path: '/app/inventory/recipes', element: <RecipesPage /> },
@@ -165,6 +196,8 @@ export const router = createBrowserRouter([
                   { path: '/app/payments/shifts', element: <ShiftsPage /> },
                   { path: '/app/reports', element: <ReportsPage /> },
                   { path: '/app/settings', element: <SettingsPage /> },
+                  { path: '/app/onboarding', element: <BusinessOnboardingPage /> },
+                  { path: '/app/modules', element: <ActiveModulesPage /> },
                   { path: '/app/billing', element: <BillingPage /> },
                   { path: '/app/billing/invoices', element: <BillingInvoicesPage /> },
                   { path: '/app/billing/invoices/:id', element: <BillingInvoiceDetailPage /> },
@@ -176,8 +209,12 @@ export const router = createBrowserRouter([
               },
               {
                 element: <PosLayout />,
-                children: [{ path: '/pos', element: <PosPage /> }],
+                children: [
+                  { path: '/pos', element: <SmartPosRoute /> },
+                  { path: '/pos/retail', element: <RetailPosPage /> },
+                ],
               },
+              { path: '/pos/scanner', element: <MobileScannerPage /> },
               {
                 element: <KitchenLayout />,
                 children: [{ path: '/kitchen', element: <KitchenPage /> }],

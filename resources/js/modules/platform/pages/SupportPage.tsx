@@ -20,6 +20,7 @@ import { normalizeApiError } from '@/lib/api/client'
 import { timeAgo, titleCase } from '@/lib/utils'
 import { platformApi } from '../api'
 import type { SupportTicket, TicketReplyPayload, UpdateTicketPayload } from '../types'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { FilterTabs } from '../components/primitives'
 import { CreateTicketDialog } from '../components/CreateTicketDialog'
 import { TicketDialog } from '../components/TicketDialog'
@@ -36,17 +37,19 @@ export default function SupportPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
+  const [businessType, setBusinessType] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null)
 
   const ticketsQuery = useQuery({
-    queryKey: ['platform', 'support-tickets', { status, priority, search, page }],
+    queryKey: ['platform', 'support-tickets', { status, priority, businessType, search, page }],
     queryFn: () =>
       platformApi.listTickets({
         status: status === 'all' ? undefined : status,
         priority: priority === 'all' ? undefined : priority,
+        business_type: businessType || undefined,
         search: search || undefined,
         page,
         per_page: 15,
@@ -131,7 +134,7 @@ export default function SupportPage() {
       <PageHeader
         eyebrow="Super Admin"
         title="Support tickets"
-        description="Manage restaurant support requests, internal escalations, and priority queues."
+        description="Manage business support requests, internal escalations, and priority queues."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" /> New ticket
@@ -150,6 +153,14 @@ export default function SupportPage() {
             }}
           />
           <div className="flex flex-wrap items-center gap-3">
+            <BusinessCategorySelect
+              value={businessType}
+              onChange={(value) => {
+                setBusinessType(value)
+                setPage(1)
+              }}
+              className="w-44"
+            />
             <Select
               value={priority}
               onChange={(event) => {
@@ -172,7 +183,7 @@ export default function SupportPage() {
                 setSearch(value)
                 setPage(1)
               }}
-              placeholder="Search subject or restaurant..."
+              placeholder="Search subject or business..."
               className="w-64"
             />
           </div>
@@ -193,7 +204,7 @@ export default function SupportPage() {
               onRowClick={setActiveTicket}
               emptyIcon={<LifeBuoy />}
               emptyTitle="No support tickets found"
-              emptyDescription="New support enquiries from restaurants will appear here."
+              emptyDescription="New support enquiries from businesses will appear here."
             />
           )}
         </CardContent>

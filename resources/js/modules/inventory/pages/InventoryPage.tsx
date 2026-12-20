@@ -39,6 +39,10 @@ export default function InventoryPage() {
   const activeBranchId = useAuthStore((s) => s.activeBranchId)
   const currency = user?.tenant?.currency ?? 'NPR'
   const canManage = useAuthStore((s) => s.hasPermission(PERMISSIONS.INVENTORY_MANAGE))
+  const enabledModules = (user?.tenant as { enabled_modules?: string[] } | null | undefined)?.enabled_modules ?? ['restaurant']
+  const isRestaurant = enabledModules.includes('restaurant')
+  const itemLabel = isRestaurant ? 'ingredient' : 'stock item'
+  const itemTitle = isRestaurant ? 'Ingredient' : 'Stock item'
 
   const [search, setSearch] = useState('')
   const [lowStockOnly, setLowStockOnly] = useState(false)
@@ -95,7 +99,7 @@ export default function InventoryPage() {
         : inventoryApi.createIngredient(payload)
     },
     onSuccess: () => {
-      toast.success(editTarget ? 'Ingredient updated' : 'Ingredient created')
+      toast.success(editTarget ? `${itemTitle} updated` : `${itemTitle} created`)
       queryClient.invalidateQueries({ queryKey: ['inventory'] })
       setIngredientDialogOpen(false)
     },
@@ -164,7 +168,7 @@ export default function InventoryPage() {
   const columns: Column<Ingredient>[] = [
     {
       key: 'name',
-      header: 'Ingredient',
+      header: itemTitle,
       cell: (row) => (
         <div>
           <p className="font-medium text-ink">{row.name}</p>
@@ -251,18 +255,22 @@ export default function InventoryPage() {
     <div className="page-container space-y-6">
       <PageHeader
         title="Stock levels"
-        description="Track raw ingredients, reorder thresholds, stock adjustments, and branch transfers."
+        description={
+          isRestaurant
+            ? 'Track raw ingredients, reorder thresholds, stock adjustments, and branch transfers.'
+            : 'Track stock items, reorder thresholds, stock adjustments, and branch transfers.'
+        }
         actions={
           canManage ? (
             <Button onClick={openCreate}>
-              <Plus className="h-4 w-4" /> Add ingredient
+              <Plus className="h-4 w-4" /> Add {itemLabel}
             </Button>
           ) : null
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Active ingredients" value={ingredientsQuery.data?.meta?.total ?? rows.length} icon={<Boxes className="h-4 w-4" />} />
+        <StatCard label={`Active ${itemLabel}s`} value={ingredientsQuery.data?.meta?.total ?? rows.length} icon={<Boxes className="h-4 w-4" />} />
         <StatCard label="Low-stock alerts" value={lowCount} icon={<AlertTriangle className="h-4 w-4" />} tone={lowCount > 0 ? 'accent' : 'default'} />
         <StatCard label="Page stock value" value={formatCurrency(totalValuation, currency)} tone="default" />
       </div>
@@ -275,7 +283,7 @@ export default function InventoryPage() {
               setSearch(value)
               setPage(1)
             }}
-            placeholder="Search ingredient or SKU..."
+            placeholder={`Search ${itemLabel} or SKU...`}
             className="w-72"
           />
           <Switch
@@ -301,8 +309,12 @@ export default function InventoryPage() {
               loading={ingredientsQuery.isLoading}
               rowKey={(row) => row.id}
               emptyIcon={<Boxes />}
-              emptyTitle="No ingredients found"
-              emptyDescription="Add raw ingredients to track stock and link them to recipes."
+              emptyTitle={`No ${itemLabel}s found`}
+              emptyDescription={
+                isRestaurant
+                  ? 'Add raw ingredients to track stock and link them to recipes.'
+                  : 'Add stock items to track inventory levels, reorder thresholds, and transfers.'
+              }
             />
           )}
         </CardContent>
@@ -314,7 +326,7 @@ export default function InventoryPage() {
       <Dialog open={ingredientDialogOpen} onOpenChange={setIngredientDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editTarget ? 'Edit ingredient' : 'Add ingredient'}</DialogTitle>
+            <DialogTitle>{editTarget ? `Edit ${itemLabel}` : `Add ${itemLabel}`}</DialogTitle>
             <DialogDescription>Configure unit, reorder alert threshold, and unit cost.</DialogDescription>
           </DialogHeader>
           <form
@@ -324,8 +336,13 @@ export default function InventoryPage() {
               saveIngredient.mutate()
             }}
           >
-            <FormField label="Ingredient name" required>
-              <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Chicken Breast" />
+            <FormField label={`${itemTitle} name`} required>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                placeholder={isRestaurant ? 'e.g. Chicken Breast' : 'e.g. Cotton Kurta (M)'}
+              />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="SKU">
@@ -357,7 +374,7 @@ export default function InventoryPage() {
                 Cancel
               </Button>
               <Button type="submit" loading={saveIngredient.isPending}>
-                {editTarget ? 'Save changes' : 'Create ingredient'}
+                {editTarget ? 'Save changes' : `Create ${itemLabel}`}
               </Button>
             </DialogFooter>
           </form>

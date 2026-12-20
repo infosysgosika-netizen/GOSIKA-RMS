@@ -31,6 +31,7 @@ import { formatCurrency, formatDate, titleCase } from '@/lib/utils'
 import type { PlatformPayment } from '@/types'
 import { platformApi } from '../api'
 import type { PaymentSummary } from '../types'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { FilterTabs } from '../components/primitives'
 import { RefundPaymentDialog } from '../components/RefundPaymentDialog'
 
@@ -48,6 +49,7 @@ export default function PlatformPaymentsPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState('all')
   const [method, setMethod] = useState('')
+  const [businessType, setBusinessType] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
@@ -58,6 +60,7 @@ export default function PlatformPaymentsPage() {
     per_page: 15,
     status: status === 'all' ? undefined : status,
     method: method || undefined,
+    business_type: businessType || undefined,
     from: from || undefined,
     to: to || undefined,
   }
@@ -75,6 +78,7 @@ export default function PlatformPaymentsPage() {
         per_page: 100,
         page: 1,
         method: method || undefined,
+    business_type: businessType || undefined,
         from: from || undefined,
         to: to || undefined,
       })
@@ -130,7 +134,7 @@ export default function PlatformPaymentsPage() {
     },
     {
       key: 'restaurant',
-      header: 'Restaurant',
+      header: 'Business',
       cell: (row) => (
         <div className="min-w-0">
           <p className="truncate text-[13px] font-medium text-ink">{row.tenant?.name ?? '—'}</p>
@@ -211,7 +215,7 @@ export default function PlatformPaymentsPage() {
       <PageHeader
         eyebrow="Platform"
         title="Payments"
-        description="Subscription payments collected from restaurants, including verification and refunds."
+        description="Subscription payments collected from businesses, including verification and refunds."
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -239,7 +243,7 @@ export default function PlatformPaymentsPage() {
             <StatCard
               label="Refunded"
               value={formatCurrency(summary.data?.refunded ?? 0, 'NPR', { compact: true, decimals: 0 })}
-              hint="returned to restaurants"
+              hint="returned to businesses"
               icon={<RotateCcw />}
             />
           </>
@@ -257,6 +261,14 @@ export default function PlatformPaymentsPage() {
             }}
           />
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <BusinessCategorySelect
+              value={businessType}
+              onChange={(value) => {
+                setBusinessType(value)
+                setPage(1)
+              }}
+              className="sm:w-44"
+            />
             <Select
               value={method}
               onChange={(event) => {
@@ -303,6 +315,7 @@ export default function PlatformPaymentsPage() {
                 onClick={() => {
                   setStatus('all')
                   setMethod('')
+                  setBusinessType('')
                   setFrom('')
                   setTo('')
                   setPage(1)
@@ -324,7 +337,7 @@ export default function PlatformPaymentsPage() {
           emptyDescription={
             hasFilters
               ? 'No payments match the selected status, method or date range.'
-              : 'Payments will appear here as restaurants are billed.'
+              : 'Payments will appear here as businesses are billed.'
           }
         />
 

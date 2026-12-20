@@ -219,13 +219,13 @@ export function TicketDialog({
                 id="ticket-reply"
                 value={reply}
                 onChange={(event) => setReply(event.target.value)}
-                placeholder="Write a response to the restaurant…"
+                placeholder="Write a response to the business…"
                 rows={3}
               />
             </FormField>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <Checkbox
-                label="Internal note (hidden from the restaurant)"
+                label="Internal note (hidden from the business)"
                 checked={internal}
                 onChange={(event) => setInternal(event.target.checked)}
               />

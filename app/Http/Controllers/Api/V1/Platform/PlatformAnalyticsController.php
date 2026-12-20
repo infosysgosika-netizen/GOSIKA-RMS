@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Support\ApiResponse;
+use App\Support\TenantCategoryFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,18 +21,28 @@ class PlatformAnalyticsController extends Controller
     {
         $from = $request->date('from')?->startOfDay() ?? now()->subMonths(5)->startOfMonth();
         $to = $request->date('to')?->endOfDay() ?? now()->endOfDay();
+        $businessType = $request->string('business_type')->trim()->value() ?: null;
 
-        $totalRevenue = (float) PlatformPayment::query()
-            ->where('status', 'paid')
-            ->whereBetween('paid_at', [$from, $to])
-            ->sum('amount');
+        $paymentsBase = PlatformPayment::query()->where('status', 'paid');
+        $tenantsBase = Tenant::query();
+        $subsBase = Subscription::query();
+        $ordersBase = Order::query()->withoutGlobalScope('tenant');
 
-        $newRestaurants = Tenant::query()->whereBetween('created_at', [$from, $to])->count();
-        $activeRestaurants = Tenant::query()->where('status', 'active')->count();
-        $totalOrders = Order::query()->withoutGlobalScope('tenant')->whereBetween('created_at', [$from, $to])->count();
+        if ($businessType) {
+            TenantCategoryFilter::apply($paymentsBase, $businessType);
+            TenantCategoryFilter::apply($tenantsBase, $businessType, 'id');
+            TenantCategoryFilter::apply($subsBase, $businessType);
+            TenantCategoryFilter::apply($ordersBase, $businessType);
+        }
 
-        $cancelledSubs = Subscription::query()->where('status', 'cancelled')->whereBetween('cancelled_at', [$from, $to])->count();
-        $totalSubs = max(1, Subscription::query()->count());
+        $totalRevenue = (float) (clone $paymentsBase)->whereBetween('paid_at', [$from, $to])->sum('amount');
+
+        $newRestaurants = (clone $tenantsBase)->whereBetween('created_at', [$from, $to])->count();
+        $activeRestaurants = (clone $tenantsBase)->where('status', 'active')->count();
+        $totalOrders = (clone $ordersBase)->whereBetween('created_at', [$from, $to])->count();
+
+        $cancelledSubs = (clone $subsBase)->where('status', 'cancelled')->whereBetween('cancelled_at', [$from, $to])->count();
+        $totalSubs = max(1, (clone $subsBase)->count());
 
         $growth = [];
         $revenue = [];
@@ -40,20 +51,22 @@ class PlatformAnalyticsController extends Controller
             $monthEnd = $monthStart->copy()->endOfMonth();
             $growth[] = [
                 'label' => $monthStart->format('M'),
-                'restaurants' => Tenant::query()->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
-                'subscriptions' => Subscription::query()->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
+                'restaurants' => (clone $tenantsBase)->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
+                'subscriptions' => (clone $subsBase)->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
             ];
             $revenue[] = [
                 'label' => $monthStart->format('M'),
-                'revenue' => (float) PlatformPayment::query()
-                    ->where('status', 'paid')
-                    ->whereBetween('paid_at', [$monthStart, $monthEnd])
-                    ->sum('amount'),
+                'revenue' => (float) (clone $paymentsBase)->whereBetween('paid_at', [$monthStart, $monthEnd])->sum('amount'),
             ];
         }
 
         $planDistribution = SubscriptionPlan::query()
-            ->withCount(['subscriptions' => fn ($q) => $q->whereIn('status', ['active', 'trialing'])])
+            ->withCount(['subscriptions' => function ($q) use ($businessType) {
+                $q->whereIn('status', ['active', 'trialing']);
+                if ($businessType) {
+                    TenantCategoryFilter::apply($q, $businessType);
+                }
+            }])
             ->orderBy('sort_order')
             ->get()
             ->map(fn (SubscriptionPlan $plan, int $idx) => [
@@ -62,20 +75,25 @@ class PlatformAnalyticsController extends Controller
                 'color' => ['#173D32', '#E87532', '#3E8C68', '#0EA5E9'][$idx % 4],
             ]);
 
-        $topRestaurants = Tenant::query()
-            ->with('activeSubscription.plan')
-            ->get()
-            ->map(function (Tenant $tenant) use ($from, $to) {
+        $topTenantModels = (clone $tenantsBase)->with('activeSubscription.plan')->get();
+        $categoryMap = TenantCategoryFilter::mapForTenants($topTenantModels->pluck('id')->all());
+
+        $topRestaurants = $topTenantModels
+            ->map(function (Tenant $tenant) use ($from, $to, $categoryMap) {
                 $ordersQuery = Order::query()
                     ->withoutGlobalScope('tenant')
                     ->where('tenant_id', $tenant->id)
                     ->where('status', 'completed')
                     ->whereBetween('created_at', [$from, $to]);
 
+                $cat = $categoryMap[$tenant->id] ?? ['code' => 'restaurant', 'name' => 'Restaurant & Cafe'];
+
                 return [
                     'id' => $tenant->id,
                     'name' => $tenant->name,
                     'slug' => $tenant->slug,
+                    'business_type_code' => $cat['code'],
+                    'business_type_name' => $cat['name'],
                     'revenue' => (float) (clone $ordersQuery)->sum('total'),
                     'orders' => (clone $ordersQuery)->count(),
                     'plan' => $tenant->activeSubscription?->plan?->name ?? 'Unassigned',
@@ -98,6 +116,7 @@ class PlatformAnalyticsController extends Controller
             'growth' => $growth,
             'revenue' => $revenue,
             'plan_distribution' => $planDistribution,
+            'category_distribution' => TenantCategoryFilter::distribution(),
             'top_restaurants' => $topRestaurants,
         ]);
     }

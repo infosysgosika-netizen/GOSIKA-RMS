@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketReply;
 use App\Support\ApiResponse;
+use App\Support\TenantCategoryFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -30,8 +31,22 @@ class PlatformSupportController extends Controller
                 ->orWhereHas('tenant', fn ($tq) => $tq->where('name', 'like', "%{$search}%")));
         }
 
+        if ($businessType = $request->string('business_type')->trim()->value()) {
+            TenantCategoryFilter::apply($query, $businessType);
+        }
+
         $paginator = $query->latest('created_at')->paginate(min(100, max(1, $request->integer('per_page', 15))));
-        $paginator->getCollection()->transform(fn (SupportTicket $ticket) => $this->present($ticket));
+        $categoryMap = TenantCategoryFilter::mapForTenants($paginator->getCollection()->pluck('tenant_id')->filter()->all());
+        $paginator->getCollection()->transform(function (SupportTicket $ticket) use ($categoryMap) {
+            $data = $this->present($ticket);
+            if ($ticket->tenant_id) {
+                $cat = $categoryMap[$ticket->tenant_id] ?? ['code' => 'restaurant', 'name' => 'Restaurant & Cafe'];
+                $data['business_type_code'] = $cat['code'];
+                $data['business_type_name'] = $cat['name'];
+            }
+
+            return $data;
+        });
 
         return ApiResponse::paginated($paginator);
     }

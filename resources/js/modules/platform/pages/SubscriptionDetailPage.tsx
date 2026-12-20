@@ -227,10 +227,10 @@ export default function SubscriptionDetailPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Restaurant profile</CardTitle>
+            <CardTitle>Business profile</CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-line">
-            <InfoRow label="Restaurant" value={tenant ? <Link to={`/platform/restaurants/${tenant.id}`} className="text-forest hover:underline">{tenant.name}</Link> : '—'} />
+            <InfoRow label="Business" value={tenant ? <Link to={`/platform/businesses/${tenant.id}`} className="text-forest hover:underline">{tenant.name}</Link> : '—'} />
             <InfoRow label="Owner" value={tenant?.owner_name ?? '—'} />
             <InfoRow label="Billing email" value={tenant?.billing_email ?? tenant?.owner_email ?? '—'} />
             <InfoRow label="Contact" value={tenant?.billing_phone ?? tenant?.phone ?? '—'} />
@@ -306,7 +306,7 @@ export default function SubscriptionDetailPage() {
           <CardHeader>
             <div>
               <CardTitle>Invoices</CardTitle>
-              <CardDescription>Invoices issued for this restaurant.</CardDescription>
+              <CardDescription>Invoices issued for this business.</CardDescription>
             </div>
             <ReceiptText className="h-4 w-4 text-muted" />
           </CardHeader>

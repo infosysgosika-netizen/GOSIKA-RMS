@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Esewa;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -101,10 +102,15 @@ class EpayV2Gateway
             throw new RuntimeException('Unexpected eSewa ePay status response.');
         }
 
+        if ($response['status'] === 'COMPLETE'
+            && (! is_string($response['ref_id'] ?? null) || trim($response['ref_id']) === '')) {
+            throw new RuntimeException('Completed eSewa ePay status response is missing its reference ID.');
+        }
+
         return $response;
     }
 
-    public function probe(string $environment, string $productCode): void
+    public function probe(string $environment, string $productCode): array
     {
         $url = $this->statusUrl($environment);
         $response = $this->http()->get($url, [
@@ -112,12 +118,39 @@ class EpayV2Gateway
             'total_amount' => '1.00',
             'transaction_uuid' => 'CONNECTIVITY-PROBE',
         ]);
-        if ($response->serverError()) {
-            throw new RuntimeException('eSewa status endpoint returned a server error.');
+        if (! $response->successful() && $response->status() !== 400) {
+            throw new RuntimeException('HTTP '.$response->status().' response from the status endpoint.');
         }
-        if ($response->notFound()) {
-            throw new RuntimeException('The configured eSewa status endpoint was not found.');
+        $body = $response->json();
+        if (is_array($body) && (string) ($body['code'] ?? '') === '0') {
+            throw new RuntimeException('The status service returned application error code 0.');
         }
+
+        return [
+            'stage' => 'http',
+            'endpoint' => $url,
+            'http_status' => $response->status(),
+        ];
+    }
+
+    public function connectionFailureStage(ConnectionException $exception): string
+    {
+        $message = strtolower($exception->getMessage());
+
+        if (preg_match('/curl error 6\b|could not resolve|name resolution|resolving timed out/', $message)) {
+            return 'DNS';
+        }
+        if (preg_match('/curl error (35|51|58|59|60|66|77|80|83|90)\b|ssl|tls|certificate|handshake/', $message)) {
+            return 'TLS';
+        }
+        if (preg_match('/curl error 7\b|failed to connect|connection refused|connection timed out/', $message)) {
+            return 'TCP';
+        }
+        if (preg_match('/curl error 28\b|operation timed out|timed out waiting for response/', $message)) {
+            return 'HTTP';
+        }
+
+        return 'network';
     }
 
     public function statusUrl(string $environment): string

@@ -16,7 +16,6 @@ use App\Services\Billing\BillingStatuses;
 use App\Services\Billing\SubscriptionLifecycleService;
 use App\Services\Esewa\EpayV2Gateway;
 use App\Services\Esewa\EsewaPaymentService;
-use App\Services\Esewa\IntentPaymentGateway;
 use App\Services\OrderService;
 use App\Services\NotificationService;
 use App\Support\ApiResponse;
@@ -33,7 +32,6 @@ class EsewaPaymentController extends Controller
 {
     public function __construct(
         private readonly EpayV2Gateway $epay,
-        private readonly IntentPaymentGateway $intent,
         private readonly EsewaPaymentService $payments,
         private readonly OrderService $orders,
         private readonly NotificationService $notifications,
@@ -50,6 +48,9 @@ class EsewaPaymentController extends Controller
         $transaction = EsewaPaymentTransaction::query()->where('transaction_uuid', $uuid)->first();
         if (! $transaction) {
             return ApiResponse::error('Payment transaction was not found.', 404);
+        }
+        if ($transaction->gateway_flow !== 'epay') {
+            return ApiResponse::error('This historical transaction does not use the active ePay V2 flow.', 422);
         }
         $snapshot = $transaction->credential_snapshot;
 
@@ -109,6 +110,9 @@ class EsewaPaymentController extends Controller
         if (! $transaction) {
             return ApiResponse::error('Payment transaction was not found.', 404);
         }
+        if ($transaction->gateway_flow !== 'epay') {
+            return ApiResponse::error('This historical transaction does not use the active ePay V2 flow.', 422);
+        }
 
         $snapshot = $transaction->credential_snapshot;
         try {
@@ -142,54 +146,6 @@ class EsewaPaymentController extends Controller
         return $this->returnRedirect($transaction, strtolower($statusValue));
     }
 
-    public function intentCallback(Request $request): JsonResponse
-    {
-        $uuid = $request->query('transaction_uuid');
-        $transaction = is_string($uuid)
-            ? EsewaPaymentTransaction::query()->where('transaction_uuid', $uuid)->first()
-            : null;
-        if (! $transaction || $transaction->gateway_flow !== 'intent') {
-            return ApiResponse::error('Payment transaction was not found.', 404);
-        }
-
-        $payload = $request->all();
-        $snapshot = $transaction->credential_snapshot;
-        if (! $this->intent->verifyCallback($payload, $snapshot['access_key'])) {
-            return ApiResponse::error('Invalid eSewa Intent callback signature.', 401);
-        }
-        if (($payload['product_code'] ?? null) !== $snapshot['product_code']
-            || (string) ($payload['correlation_id'] ?? '') !== $transaction->correlation_id
-            || ! $this->epay->sameAmount($payload['amount'] ?? null, (string) $transaction->expected_amount)) {
-            return ApiResponse::error('eSewa Intent callback does not match this payment.', 422);
-        }
-
-        try {
-            $status = $this->payments->intentStatus($transaction);
-        } catch (ConnectionException|RequestException $exception) {
-            $this->recordStatus($transaction, 'pending', ['status_check_error' => 'eSewa status service unavailable']);
-
-            return ApiResponse::success(['status' => 'pending'], 'Payment is awaiting eSewa verification.');
-        } catch (RuntimeException $exception) {
-            return ApiResponse::error('Could not verify the eSewa Intent transaction.', 502);
-        }
-
-        if (($status['status'] ?? null) !== 'SUCCESS' || ($payload['status'] ?? null) !== 'SUCCESS') {
-            $this->recordStatus($transaction, $this->normalizeIntentStatus((string) ($status['status'] ?? 'PENDING')), $status);
-
-            return ApiResponse::success(['status' => strtolower((string) $status['status'])], 'Payment is not complete.');
-        }
-
-        try {
-            $this->settle($transaction, (string) ($status['reference_code'] ?? ''), $status);
-        } catch (RuntimeException $exception) {
-            $this->recordStatus($transaction, 'pending', ['settlement_error' => $exception->getMessage()]);
-
-            return ApiResponse::error('Payment is verified but settlement needs reconciliation.', 409);
-        }
-
-        return ApiResponse::success(['status' => 'success'], 'Payment verified and settled.');
-    }
-
     public function status(string $transactionUuid): JsonResponse
     {
         $transaction = EsewaPaymentTransaction::query()
@@ -199,72 +155,35 @@ class EsewaPaymentController extends Controller
         if ($transaction->status === 'paid') {
             return ApiResponse::success(['status' => 'success'], 'Payment already verified.');
         }
+        if ($transaction->gateway_flow !== 'epay') {
+            return ApiResponse::error('This historical transaction does not use the active ePay V2 flow.', 422);
+        }
         try {
-            if ($transaction->gateway_flow === 'epay') {
-                $snapshot = $transaction->credential_snapshot;
-                $status = $this->epay->checkStatus(
-                    $snapshot['environment'],
-                    $snapshot['product_code'],
-                    $transaction->transaction_uuid,
-                    (string) $transaction->expected_amount,
-                );
-                $statusValue = (string) $status['status'];
-                if ($statusValue === 'COMPLETE' && is_string($status['ref_id'] ?? null)) {
-                    $this->settle($transaction, $status['ref_id'], $status);
-                    return ApiResponse::success(['status' => 'success']);
-                }
-                $this->recordStatus($transaction, $this->normalizeEpayStatus($statusValue), $status);
-
-                return ApiResponse::success(['status' => strtolower($statusValue)]);
-            }
-            if (! $transaction->booking_id || ! $transaction->correlation_id) {
-                return ApiResponse::error('Payment cannot be checked yet.', 422);
-            }
-            $status = $this->payments->intentStatus($transaction);
+            $snapshot = $transaction->credential_snapshot;
+            $status = $this->epay->checkStatus(
+                $snapshot['environment'],
+                $snapshot['product_code'],
+                $transaction->transaction_uuid,
+                (string) $transaction->expected_amount,
+            );
         } catch (ConnectionException|RequestException $exception) {
             return ApiResponse::error('eSewa status service is temporarily unavailable.', 502);
         } catch (RuntimeException $exception) {
-            return ApiResponse::error('Could not verify the eSewa Intent transaction.', 502);
+            return ApiResponse::error('Could not verify the eSewa ePay transaction.', 502);
         }
 
-        if (($status['status'] ?? null) === 'SUCCESS') {
-            $this->settle($transaction, (string) ($status['reference_code'] ?? ''), $status);
-        } else {
-            $this->recordStatus($transaction, $this->normalizeIntentStatus((string) $status['status']), $status);
-        }
+        $statusValue = (string) $status['status'];
+        if ($statusValue === 'COMPLETE' && is_string($status['ref_id'] ?? null)) {
+            $this->settle($transaction, $status['ref_id'], $status);
 
-        return ApiResponse::success(['status' => strtolower((string) $status['status'])]);
+            return ApiResponse::success(['status' => 'success']);
+        }
+        $this->recordStatus($transaction, $this->normalizeEpayStatus($statusValue), $status);
+
+        return ApiResponse::success(['status' => strtolower($statusValue)]);
     }
 
-    public function cancelIntent(string $transactionUuid): JsonResponse
-    {
-        $transaction = EsewaPaymentTransaction::query()
-            ->where('transaction_uuid', $transactionUuid)
-            ->where('payment_owner_type', 'restaurant')
-            ->where('gateway_flow', 'intent')
-            ->firstOrFail();
-
-        if ($transaction->status === 'paid') {
-            return ApiResponse::error('A paid transaction cannot be cancelled.', 409);
-        }
-        if (! $transaction->booking_id) {
-            return ApiResponse::error('Intent booking is not available for cancellation.', 422);
-        }
-
-        try {
-            $response = $this->payments->cancelIntent($transaction);
-        } catch (ConnectionException|RequestException $exception) {
-            return ApiResponse::error('eSewa cancellation service is temporarily unavailable.', 502);
-        } catch (RuntimeException $exception) {
-            return ApiResponse::error('eSewa did not confirm cancellation.', 409);
-        }
-
-        $this->recordStatus($transaction, 'canceled', $response);
-
-        return ApiResponse::success(['status' => 'canceled'], 'Intent payment cancelled.');
-    }
-
-    public function retry(Request $request, string $transactionUuid): JsonResponse
+    public function retry(string $transactionUuid): JsonResponse
     {
         $previous = EsewaPaymentTransaction::query()
             ->where('transaction_uuid', $transactionUuid)
@@ -283,37 +202,25 @@ class EsewaPaymentController extends Controller
             return ApiResponse::error('This order is no longer eligible for payment retry.', 409);
         }
 
-        $validated = $request->validate(['flow' => ['nullable', 'in:epay,intent']]);
         $configuration = EsewaGatewayConfiguration::query()
             ->where('owner_key', 'restaurant:'.$previous->payment_owner_id)
             ->firstOrFail();
-        $flow = $validated['flow'] ?? $previous->gateway_flow;
         $transaction = $this->payments->createTransaction(
             $configuration,
             'restaurant',
             (int) $previous->payment_owner_id,
             Order::class,
             $order->id,
-            $flow,
             (float) $order->due_amount,
             $order->branch?->tenant?->currency ?? $previous->currency,
             url('/track/'.$order->tracking_token),
         );
 
-        if ($flow === 'epay') {
-            $checkout = $this->payments->startEpay(
-                $transaction,
-                route('esewa.epay.success', ['transaction_uuid' => $transaction->transaction_uuid]),
-                route('esewa.epay.failure', ['transaction_uuid' => $transaction->transaction_uuid]),
-            ) + ['flow' => $flow, 'transaction_uuid' => $transaction->transaction_uuid];
-        } else {
-            $checkout = $this->payments->startIntent(
-                $transaction,
-                route('esewa.intent.callback', ['transaction_uuid' => $transaction->transaction_uuid]),
-                url('/track/'.$order->tracking_token).'?payment=pending&transaction='.urlencode($transaction->transaction_uuid).'&flow=intent',
-                ['remarks' => 'Food order '.$order->number],
-            ) + ['flow' => $flow, 'transaction_uuid' => $transaction->transaction_uuid];
-        }
+        $checkout = $this->payments->startEpay(
+            $transaction,
+            route('esewa.epay.success', ['transaction_uuid' => $transaction->transaction_uuid]),
+            route('esewa.epay.failure', ['transaction_uuid' => $transaction->transaction_uuid]),
+        ) + ['flow' => 'epay', 'transaction_uuid' => $transaction->transaction_uuid];
 
         return ApiResponse::created(['payment' => $checkout], 'Payment retry created.');
     }
@@ -496,14 +403,4 @@ class EsewaPaymentController extends Controller
         };
     }
 
-    private function normalizeIntentStatus(string $status): string
-    {
-        return match ($status) {
-            'SUCCESS' => 'paid',
-            'BOOKED', 'PENDING' => 'pending',
-            'REVERTED' => 'reversed',
-            'CANCELED' => 'canceled',
-            default => 'failed',
-        };
-    }
 }

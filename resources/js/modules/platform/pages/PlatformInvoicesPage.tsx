@@ -18,6 +18,7 @@ import { normalizeApiError } from '@/lib/api/client'
 import { formatCurrency, formatDate, titleCase } from '@/lib/utils'
 import { platformApi } from '../api'
 import { useDebouncedValue } from '../components/hooks'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { FilterTabs } from '../components/primitives'
 import { toPrintableInvoiceDetail } from '../components/invoiceAdapter'
 import type { ManualInvoiceLineItemPayload, PlatformInvoice } from '../types'
@@ -37,6 +38,7 @@ export default function PlatformInvoicesPage() {
   const navigate = useNavigate()
   const [status, setStatus] = useState('all')
   const [search, setSearch] = useState('')
+  const [businessType, setBusinessType] = useState('')
   const debouncedSearch = useDebouncedValue(search)
   const [page, setPage] = useState(1)
 
@@ -63,6 +65,7 @@ export default function PlatformInvoicesPage() {
     per_page: 15,
     status: status === 'all' ? undefined : status,
     search: debouncedSearch || undefined,
+    business_type: businessType || undefined,
   }
 
   const invoices = useQuery({
@@ -168,7 +171,7 @@ export default function PlatformInvoicesPage() {
     },
     {
       key: 'tenant',
-      header: 'Restaurant',
+      header: 'Business',
       cell: (row) => (
         <div>
           <p className="text-[13px] font-medium text-ink">{row.tenant?.name ?? '—'}</p>
@@ -278,12 +281,21 @@ export default function PlatformInvoicesPage() {
       <Card>
         <div className="flex flex-col gap-3 border-b border-line px-5 py-4 xl:flex-row xl:items-center xl:justify-between">
           <FilterTabs items={STATUS_TABS} value={status} onChange={(v) => { setStatus(v); setPage(1) }} />
-          <SearchInput
-            value={search}
-            onChange={(v) => { setSearch(v); setPage(1) }}
-            placeholder="Search invoice # or restaurant…"
-            containerClassName="sm:w-64"
-          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <BusinessCategorySelect
+              value={businessType}
+              onChange={(v) => {
+                setBusinessType(v)
+                setPage(1)
+              }}
+            />
+            <SearchInput
+              value={search}
+              onChange={(v) => { setSearch(v); setPage(1) }}
+              placeholder="Search invoice # or business…"
+              containerClassName="sm:w-64"
+            />
+          </div>
         </div>
 
         <DataTable
@@ -305,13 +317,13 @@ export default function PlatformInvoicesPage() {
         <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>Create manual invoice</DialogTitle>
-            <DialogDescription>Issue a custom invoice for a restaurant. Totals are calculated on the backend.</DialogDescription>
+            <DialogDescription>Issue a custom invoice for a business. Totals are calculated on the backend.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Restaurant" required>
+              <FormField label="Business" required>
                 <Select value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-                  <option value="">Select restaurant</option>
+                  <option value="">Select business</option>
                   {(restaurants.data?.data ?? []).map((r) => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}

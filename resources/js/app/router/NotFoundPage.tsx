@@ -22,7 +22,7 @@ export default function NotFoundPage() {
         </a>
       </div>
       <p className="mt-10 inline-flex items-center gap-1.5 text-[11px] text-muted">
-        <Compass className="h-3.5 w-3.5" /> GOSIKA RMS · Restaurant Management System
+        <Compass className="h-3.5 w-3.5" /> GOSIKA · Business Management Platform
       </p>
     </div>
   )

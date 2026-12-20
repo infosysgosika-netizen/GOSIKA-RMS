@@ -33,7 +33,6 @@ Route::get('/settings', [SettingsController::class, 'show'])->middleware('permis
 Route::put('/settings', [SettingsController::class, 'update'])->middleware('permission:settings.manage');
 Route::get('/settings/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'showRestaurant'])->middleware('permission:settings.view');
 Route::put('/settings/payment-gateways/esewa', [EsewaGatewayConfigurationController::class, 'updateRestaurant'])->middleware('permission:settings.manage');
-Route::post('/settings/payment-gateways/esewa/reveal', [EsewaGatewayConfigurationController::class, 'revealRestaurant'])->middleware('permission:settings.manage');
 Route::post('/settings/payment-gateways/esewa/test', [EsewaGatewayConfigurationController::class, 'testRestaurant'])->middleware('permission:settings.manage');
 
 Route::get('/billing', [BillingController::class, 'show'])->middleware('permission:subscription.view');

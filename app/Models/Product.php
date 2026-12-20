@@ -14,9 +14,9 @@ class Product extends Model
     use BelongsToTenant, SoftDeletes;
 
     protected $fillable = [
-        'tenant_id', 'category_id', 'name', 'slug', 'sku', 'barcode', 'description',
-        'image_path', 'price', 'cost_price', 'tax_rate', 'preparation_time', 'station',
-        'is_available', 'track_stock', 'is_featured', 'sort_order',
+        'tenant_id', 'category_id', 'product_type', 'brand_id', 'name', 'slug', 'sku', 'barcode', 'description',
+        'image_path', 'price', 'cost_price', 'wholesale_price', 'tax_rate', 'preparation_time', 'station',
+        'is_available', 'track_stock', 'min_stock_level', 'unit_code', 'tracking_mode', 'is_featured', 'sort_order',
     ];
 
     protected function casts(): array
@@ -24,7 +24,9 @@ class Product extends Model
         return [
             'price' => 'decimal:2',
             'cost_price' => 'decimal:2',
+            'wholesale_price' => 'decimal:2',
             'tax_rate' => 'decimal:2',
+            'min_stock_level' => 'decimal:3',
             'is_available' => 'boolean',
             'track_stock' => 'boolean',
             'is_featured' => 'boolean',
@@ -56,5 +58,20 @@ class Product extends Model
     public function recipe()
     {
         return $this->hasOne(Recipe::class)->latestOfMany();
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function barcodes()
+    {
+        return $this->hasMany(ProductBarcode::class);
+    }
+
+    public function prices()
+    {
+        return $this->hasMany(ProductPrice::class);
     }
 }

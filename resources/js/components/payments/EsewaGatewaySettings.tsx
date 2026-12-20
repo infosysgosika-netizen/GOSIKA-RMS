@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CreditCard, Eye, EyeOff, Save, ShieldCheck } from 'lucide-react'
+import { CreditCard, Save, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, FormField, Input, Select, Switch } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
@@ -9,41 +9,30 @@ import { getData, postData, putData } from '@/lib/api/client'
 interface EsewaConfiguration {
   environment: 'sandbox' | 'production'
   product_code: string
-  intent_product_code: string
   enabled: boolean
   epay_enabled: boolean
-  intent_enabled: boolean
   epay_secret_configured: boolean
-  intent_access_key_configured: boolean
+  sandbox_epay_secret_configured?: boolean
+  production_epay_secret_configured?: boolean
   verification_status: string
   verified_at: string | null
   last_connection_test_at: string | null
 }
 
-interface EsewaRevealedCredentials {
-  epay_secret_key: string | null
-  intent_access_key: string | null
-}
-
 interface EsewaConfigurationForm extends EsewaConfiguration {
   epay_secret_key: string
-  intent_access_key: string
 }
 
 const blankConfiguration: EsewaConfigurationForm = {
   environment: 'sandbox',
   product_code: 'EPAYTEST',
-  intent_product_code: 'INTENT',
   enabled: false,
   epay_enabled: true,
-  intent_enabled: false,
   epay_secret_configured: false,
-  intent_access_key_configured: false,
   verification_status: 'unverified',
   verified_at: null,
   last_connection_test_at: null,
   epay_secret_key: '',
-  intent_access_key: '',
 }
 
 export function EsewaGatewaySettings({
@@ -60,21 +49,10 @@ export function EsewaGatewaySettings({
     queryFn: () => getData<EsewaConfiguration>(endpoint),
   })
   const [form, setForm] = useState<EsewaConfigurationForm>(blankConfiguration)
-  const [editingEpaySecret, setEditingEpaySecret] = useState(false)
-  const [editingIntentKey, setEditingIntentKey] = useState(false)
-  const [secretsRevealed, setSecretsRevealed] = useState(false)
-  const [epaySecretChanged, setEpaySecretChanged] = useState(false)
-  const [intentKeyChanged, setIntentKeyChanged] = useState(false)
-  const [revealPending, setRevealPending] = useState(false)
 
   useEffect(() => {
     if (query.data) {
-      setForm({ ...blankConfiguration, ...query.data, epay_secret_key: '', intent_access_key: '' })
-      setEditingEpaySecret(false)
-      setEditingIntentKey(false)
-      setSecretsRevealed(false)
-      setEpaySecretChanged(false)
-      setIntentKeyChanged(false)
+      setForm({ ...blankConfiguration, ...query.data, epay_secret_key: '' })
     }
   }, [query.data])
 
@@ -83,21 +61,13 @@ export function EsewaGatewaySettings({
       putData<EsewaConfiguration>(endpoint, {
         environment: form.environment,
         product_code: form.product_code,
-        intent_product_code: form.intent_product_code,
         enabled: form.enabled,
         epay_enabled: form.epay_enabled,
-        intent_enabled: form.intent_enabled,
-        ...(epaySecretChanged && form.epay_secret_key ? { epay_secret_key: form.epay_secret_key } : {}),
-        ...(intentKeyChanged && form.intent_access_key ? { intent_access_key: form.intent_access_key } : {}),
+        ...(form.epay_secret_key.trim() ? { epay_secret_key: form.epay_secret_key.trim() } : {}),
       }),
     onSuccess: async (configuration) => {
       queryClient.setQueryData(key, configuration)
-      setForm((current) => ({ ...current, ...configuration, epay_secret_key: '', intent_access_key: '' }))
-      setEditingEpaySecret(false)
-      setEditingIntentKey(false)
-      setSecretsRevealed(false)
-      setEpaySecretChanged(false)
-      setIntentKeyChanged(false)
+      setForm((current) => ({ ...current, ...configuration, epay_secret_key: '' }))
       await queryClient.invalidateQueries({ queryKey: key })
       toast.success('eSewa settings saved')
     },
@@ -105,46 +75,14 @@ export function EsewaGatewaySettings({
   })
 
   const test = useMutation({
-    mutationFn: (flow: 'epay' | 'intent') =>
-      postData<{ configuration: EsewaConfiguration }>(`${endpoint}/test`, { flow }),
+    mutationFn: () =>
+      postData<{ configuration: EsewaConfiguration; message: string }>(`${endpoint}/test`),
     onSuccess: async (result) => {
       queryClient.setQueryData(key, result.configuration)
-      toast.success('eSewa endpoint is reachable; merchant credentials are not yet verified by a completed payment')
+      toast.success(result.message)
     },
     onError: (error) => toast.error(normalizeApiError(error).message),
   })
-
-  const revealCredentials = async () => {
-    setRevealPending(true)
-    try {
-      const credentials = await postData<EsewaRevealedCredentials>(`${endpoint}/reveal`)
-      setForm((current) => ({
-        ...current,
-        epay_secret_key: credentials.epay_secret_key ?? '',
-        intent_access_key: credentials.intent_access_key ?? '',
-      }))
-      setSecretsRevealed(true)
-      setEditingEpaySecret(true)
-      setEditingIntentKey(true)
-      setEpaySecretChanged(false)
-      setIntentKeyChanged(false)
-    } catch (error) {
-      toast.error(normalizeApiError(error).message)
-    } finally {
-      setRevealPending(false)
-    }
-  }
-
-  const hideCredentials = () => {
-    setSecretsRevealed(false)
-    setEditingEpaySecret(false)
-    setEditingIntentKey(false)
-    setForm((current) => ({
-      ...current,
-      epay_secret_key: epaySecretChanged ? current.epay_secret_key : '',
-      intent_access_key: intentKeyChanged ? current.intent_access_key : '',
-    }))
-  }
 
   if (query.isError) {
     return (
@@ -162,7 +100,7 @@ export function EsewaGatewaySettings({
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><CreditCard className="h-5 w-5" /> eSewa gateway</CardTitle>
         <CardDescription>
-          Credentials are encrypted at rest and never returned. Connection checks confirm endpoint reachability; only a verified payment confirms merchant credentials.
+          ePay V2 web checkout for desktop and mobile browsers. Saved credentials are encrypted and never returned; endpoint tests do not create a payment.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -171,7 +109,17 @@ export function EsewaGatewaySettings({
             <Select
               value={form.environment}
               disabled={!editable}
-              onChange={(event) => setForm({ ...form, environment: event.target.value as EsewaConfigurationForm['environment'] })}
+              onChange={(event) => {
+                const environment = event.target.value as EsewaConfigurationForm['environment']
+                setForm((current) => ({
+                  ...current,
+                  environment,
+                  epay_secret_configured: environment === 'sandbox'
+                    ? Boolean(current.sandbox_epay_secret_configured)
+                    : Boolean(current.production_epay_secret_configured),
+                  epay_secret_key: '',
+                }))
+              }}
             >
               <option value="sandbox">Sandbox</option>
               <option value="production">Production</option>
@@ -180,50 +128,20 @@ export function EsewaGatewaySettings({
           <FormField label="Merchant product code" required>
             <Input autoComplete="off" value={form.product_code} disabled={!editable} onChange={(event) => setForm({ ...form, product_code: event.target.value })} />
           </FormField>
-          <FormField label="Intent product code" hint="If eSewa issued a separate code for Intent, enter it here; otherwise the ePay code is used.">
-            <Input autoComplete="off" value={form.intent_product_code} disabled={!editable} onChange={(event) => setForm({ ...form, intent_product_code: event.target.value })} />
-          </FormField>
-          <FormField label="ePay v2 secret key" hint={form.epay_secret_configured ? 'Saved credential is masked. Click to replace it; leave blank to keep it unchanged.' : undefined}>
+          <FormField label="ePay V2 secret key" hint={form.epay_secret_configured ? `A ${form.environment} secret is saved and masked. Enter a new value only to replace it.` : `Enter the ePay secret issued for ${form.environment}.`}>
             <Input
-              type={secretsRevealed ? 'text' : 'password'}
+              type="password"
               autoComplete="new-password"
-              value={secretsRevealed
-                ? form.epay_secret_key
-                : form.epay_secret_key || (form.epay_secret_configured && !editingEpaySecret ? '********' : '')}
+              value={form.epay_secret_key}
+              placeholder={form.epay_secret_configured ? 'Saved credential (masked)' : 'Enter ePay secret key'}
               disabled={!editable}
-              readOnly={form.epay_secret_configured && !editingEpaySecret}
-              onClick={() => {
-                if (form.epay_secret_configured && !editingEpaySecret) setEditingEpaySecret(true)
-              }}
-              onChange={(event) => {
-                setEpaySecretChanged(true)
-                setForm({ ...form, epay_secret_key: event.target.value })
-              }}
-            />
-          </FormField>
-          <FormField label="Intent access key" hint={form.intent_access_key_configured ? 'Saved key is masked. Click to replace it; leave blank to keep it unchanged.' : undefined}>
-            <Input
-              type={secretsRevealed ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={secretsRevealed
-                ? form.intent_access_key
-                : form.intent_access_key || (form.intent_access_key_configured && !editingIntentKey ? '********' : '')}
-              disabled={!editable}
-              readOnly={form.intent_access_key_configured && !editingIntentKey}
-              onClick={() => {
-                if (form.intent_access_key_configured && !editingIntentKey) setEditingIntentKey(true)
-              }}
-              onChange={(event) => {
-                setIntentKeyChanged(true)
-                setForm({ ...form, intent_access_key: event.target.value })
-              }}
+              onChange={(event) => setForm({ ...form, epay_secret_key: event.target.value })}
             />
           </FormField>
         </div>
         <div className="space-y-3 rounded-lg border border-line bg-[#FAFBF8] p-4">
           <Switch checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} disabled={!editable} label="Enable eSewa payments" />
           <Switch checked={form.epay_enabled} onChange={(epay_enabled) => setForm({ ...form, epay_enabled })} disabled={!editable} label="Enable ePay v2 web checkout" />
-          <Switch checked={form.intent_enabled} onChange={(intent_enabled) => setForm({ ...form, intent_enabled })} disabled={!editable} label="Enable Intent checkout" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted">
@@ -231,21 +149,7 @@ export function EsewaGatewaySettings({
             {form.last_connection_test_at ? <span className="ml-3">Last endpoint test: {new Date(form.last_connection_test_at).toLocaleString()}</span> : null}
           </div>
           <div className="flex flex-wrap gap-2">
-            {secretsRevealed ? (
-              <Button type="button" variant="outline" onClick={hideCredentials}><EyeOff className="h-4 w-4" /> Hide credentials</Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!editable || revealPending || Boolean(form.epay_secret_key || form.intent_access_key)}
-                loading={revealPending}
-                onClick={revealCredentials}
-              >
-                <Eye className="h-4 w-4" /> Show saved credentials
-              </Button>
-            )}
-            <Button type="button" variant="outline" disabled={!editable || !form.epay_enabled} loading={test.isPending} onClick={() => test.mutate('epay')}>Test ePay endpoint</Button>
-            <Button type="button" variant="outline" disabled={!editable || !form.intent_enabled} loading={test.isPending} onClick={() => test.mutate('intent')}>Test Intent endpoint</Button>
+            <Button type="button" variant="outline" disabled={!editable} loading={test.isPending} onClick={() => test.mutate()}>Test ePay endpoint</Button>
             {editable ? <Button type="submit" loading={save.isPending}><Save className="h-4 w-4" /> Save gateway</Button> : null}
           </div>
         </div>

@@ -16,6 +16,7 @@ use App\Services\Billing\OfflinePaymentService;
 use App\Services\Billing\BillingNotificationService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\TenantCategoryFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -62,7 +63,10 @@ class PlatformInvoiceController extends Controller
             });
         }
 
+        TenantCategoryFilter::apply($query, $request->string('business_type')->trim()->value());
+
         $paginator = $query->latest('issued_at')->paginate(min(100, max(1, $request->integer('per_page', 15))));
+        $categoryMap = TenantCategoryFilter::mapForTenants($paginator->getCollection()->pluck('tenant_id')->all());
         $paginator->getCollection()->transform(fn (SubscriptionInvoice $inv) => [
             'id' => $inv->id,
             'number' => $inv->number,
@@ -70,6 +74,8 @@ class PlatformInvoiceController extends Controller
             'type' => $inv->type,
             'status' => $inv->status,
             'billing_cycle' => $inv->billing_cycle,
+            'business_type_code' => $categoryMap[$inv->tenant_id]['code'] ?? 'restaurant',
+            'business_type_name' => $categoryMap[$inv->tenant_id]['name'] ?? 'Restaurant & Cafe',
             'tenant' => $inv->tenant ? [
                 'id' => $inv->tenant->id,
                 'name' => $inv->tenant->name,

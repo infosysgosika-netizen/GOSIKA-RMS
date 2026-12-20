@@ -285,7 +285,7 @@ function normalizeSettings(
       read('payment_methods') ?? read('payment_options') ?? read('payment_method'),
     ),
     esewaFlows: (Array.isArray(esewaFlows) ? esewaFlows : [])
-      .filter((flow: unknown): flow is 'epay' | 'intent' => flow === 'epay' || flow === 'intent'),
+      .filter((flow: unknown): flow is 'epay' => flow === 'epay'),
     allowDineIn: bool(read('allow_dine_in') ?? read('dine_in_enabled')) ?? true,
     allowTakeaway: bool(read('allow_takeaway') ?? read('takeaway_enabled')) ?? true,
     allowDelivery: bool(read('allow_delivery') ?? read('delivery_enabled')) ?? false,
@@ -488,7 +488,7 @@ export async function submitPublicOrder(payload: PublicOrderPayload): Promise<Pu
       const payment = asRecord(root.payment)
       const fields = asRecord(payment?.fields)
       const flow = payment?.flow
-      if (!payment || (flow !== 'epay' && flow !== 'intent')) return undefined
+      if (!payment || flow !== 'epay') return undefined
 
       return {
         flow,
@@ -497,8 +497,6 @@ export async function submitPublicOrder(payload: PublicOrderPayload): Promise<Pu
         fields: fields
           ? Object.fromEntries(Object.entries(fields).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
           : undefined,
-        deeplink: str(payment.deeplink) ?? undefined,
-        booking_id: str(payment.booking_id) ?? undefined,
       }
     })(),
   }

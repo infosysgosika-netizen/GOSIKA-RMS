@@ -17,8 +17,8 @@ import { SettingsSection } from '../components/SettingsSection'
 import { EsewaGatewaySettings } from '@/components/payments/EsewaGatewaySettings'
 
 const restaurantSchema = z.object({
-  name: z.string().min(1, 'Restaurant name is required'),
-  logo_url: z.string().refine(isValidImageReference, 'Upload a valid restaurant logo.').optional().default(''),
+  name: z.string().min(1, 'Business name is required'),
+  logo_url: z.string().refine(isValidImageReference, 'Upload a valid logo image.').optional().default(''),
   phone: z.string().optional().default(''),
   email: z.string().email('Enter a valid email').or(z.literal('')).optional().default(''),
   address: z.string().optional().default(''),
@@ -67,7 +67,11 @@ function defaults(): SettingsResponse {
 
 export default function SettingsPage() {
   const queryClient = useQueryClient()
+  const user = useAuthStore((s) => s.user)
   const canManage = useAuthStore((s) => s.hasPermission(PERMISSIONS.SETTINGS_MANAGE))
+  const enabledModules = (user?.tenant as { enabled_modules?: string[] } | null | undefined)?.enabled_modules ?? ['restaurant']
+  const isRestaurant = enabledModules.includes('restaurant')
+  const entityLabel = isRestaurant ? 'Restaurant' : 'Business'
   const query = useQuery({ queryKey: ['settings'], queryFn: settingsApi.get })
 
   const mutation = useMutation({
@@ -102,7 +106,7 @@ export default function SettingsPage() {
   if (query.isError) {
     return (
       <div className="page-container">
-        <PageHeader title="Settings" description="Configure your restaurant workspace." />
+        <PageHeader title="Settings" description={`Configure your ${entityLabel.toLowerCase()} workspace.`} />
         <ErrorState title="Could not load settings" description={normalizeApiError(query.error).message} onRetry={() => query.refetch()} />
       </div>
     )
@@ -110,29 +114,38 @@ export default function SettingsPage() {
 
   return (
     <div className="page-container space-y-6">
-      <PageHeader title="Settings" description="Manage restaurant profile, receipts, taxes, QR ordering, and notifications." />
+      <PageHeader
+        title="Settings"
+        description={
+          isRestaurant
+            ? 'Manage restaurant profile, receipts, taxes, QR ordering, payment methods, and notifications.'
+            : 'Manage business profile, receipts, taxes, payment methods, and notifications.'
+        }
+      />
 
       <Tabs defaultValue="restaurant" className="space-y-4">
         <TabsList className="w-full justify-start">
-          <TabsTrigger value="restaurant"><Building2 className="h-4 w-4" /> Restaurant</TabsTrigger>
+          <TabsTrigger value="restaurant"><Building2 className="h-4 w-4" /> {entityLabel}</TabsTrigger>
           <TabsTrigger value="receipt"><Receipt className="h-4 w-4" /> Receipt</TabsTrigger>
           <TabsTrigger value="tax"><CreditCard className="h-4 w-4" /> Tax & charges</TabsTrigger>
-          <TabsTrigger value="qr"><QrCode className="h-4 w-4" /> QR ordering</TabsTrigger>
+          {isRestaurant ? (
+            <TabsTrigger value="qr"><QrCode className="h-4 w-4" /> QR ordering</TabsTrigger>
+          ) : null}
           <TabsTrigger value="payments"><CreditCard className="h-4 w-4" /> Payment methods</TabsTrigger>
           <TabsTrigger value="notifications"><Bell className="h-4 w-4" /> Notifications</TabsTrigger>
         </TabsList>
 
         <TabsContent value="restaurant">
           <form onSubmit={restaurantForm.handleSubmit((values) => save('restaurant', values))}>
-            <SettingsSection title="Restaurant profile" description="Basic information used across receipts, reports, and customer-facing pages." footer={canManage ? <Button type="submit" loading={mutation.isPending}><Save className="h-4 w-4" /> Save profile</Button> : undefined}>
+            <SettingsSection title={`${entityLabel} profile`} description="Basic information used across receipts, reports, and customer-facing pages." footer={canManage ? <Button type="submit" loading={mutation.isPending}><Save className="h-4 w-4" /> Save profile</Button> : undefined}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Restaurant name" required error={restaurantForm.formState.errors.name?.message}><Input {...restaurantForm.register('name')} disabled={!canManage} invalid={!!restaurantForm.formState.errors.name} /></FormField>
+                <FormField label={`${entityLabel} name`} required error={restaurantForm.formState.errors.name?.message}><Input {...restaurantForm.register('name')} disabled={!canManage} invalid={!!restaurantForm.formState.errors.name} /></FormField>
                 <Controller
                   control={restaurantForm.control}
                   name="logo_url"
                   render={({ field }) => (
                     <ImageUploadField
-                      label="Restaurant logo"
+                      label={`${entityLabel} logo`}
                       folder="logos"
                       previewName={restaurantForm.watch('name')}
                       value={field.value ?? ''}
@@ -155,7 +168,7 @@ export default function SettingsPage() {
         <TabsContent value="receipt">
           <form onSubmit={receiptForm.handleSubmit((values) => save('receipt', values))}>
             <SettingsSection title="Receipt settings" description="Control how receipts appear for printed and digital bills." footer={canManage ? <Button type="submit" loading={mutation.isPending}><Save className="h-4 w-4" /> Save receipt settings</Button> : undefined}>
-              <FormField label="Receipt header"><Textarea {...receiptForm.register('header')} disabled={!canManage} rows={3} placeholder="Thank you for dining with us" /></FormField>
+              <FormField label="Receipt header"><Textarea {...receiptForm.register('header')} disabled={!canManage} rows={3} placeholder={isRestaurant ? 'Thank you for dining with us' : 'Your business name / header'} /></FormField>
               <FormField label="Receipt footer"><Textarea {...receiptForm.register('footer')} disabled={!canManage} rows={3} placeholder="Please visit again" /></FormField>
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label="Paper size"><Select {...receiptForm.register('paper_size')} disabled={!canManage}><option value="58mm">58mm</option><option value="80mm">80mm</option><option value="A4">A4</option></Select></FormField>
@@ -216,7 +229,42 @@ export default function SettingsPage() {
           </form>
         </TabsContent>
 
-        <TabsContent value="payments">
+        <TabsContent value="payments" className="space-y-4">
+          <form onSubmit={qrForm.handleSubmit((values) => save('qr', values))}>
+            <SettingsSection
+              title="POS payment methods"
+              description="Choose which payment methods appear during POS checkout."
+              footer={
+                canManage ? (
+                  <Button type="submit" loading={mutation.isPending}>
+                    <Save className="h-4 w-4" /> Save payment options
+                  </Button>
+                ) : undefined
+              }
+            >
+              <div className="grid gap-2 rounded-lg border border-line bg-[#FBFCFA] p-3 sm:grid-cols-3">
+                {PAYMENT_OPTIONS.map((option) => {
+                  const checked = qrForm.watch('payment_options').includes(option)
+                  return (
+                    <label key={option} className="flex items-center gap-2 text-sm capitalize text-ink">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#C91D24]"
+                        checked={checked}
+                        disabled={!canManage}
+                        onChange={() => {
+                          const current = qrForm.getValues('payment_options')
+                          const next = checked ? current.filter((x) => x !== option) : [...current, option]
+                          qrForm.setValue('payment_options', next, { shouldDirty: true })
+                        }}
+                      />
+                      {option}
+                    </label>
+                  )
+                })}
+              </div>
+            </SettingsSection>
+          </form>
           <EsewaGatewaySettings endpoint="/settings/payment-gateways/esewa" editable={canManage} />
         </TabsContent>
 
@@ -225,7 +273,7 @@ export default function SettingsPage() {
             <SettingsSection title="Notification preferences" description="Choose which notifications are sent to your team." footer={canManage ? <Button type="submit" loading={mutation.isPending}><Save className="h-4 w-4" /> Save notification settings</Button> : undefined}>
               <div className="space-y-3 rounded-lg border border-line bg-[#FBFCFA] p-4">
                 <Switch checked={notificationForm.watch('email_notifications')} onChange={(v) => notificationForm.setValue('email_notifications', v, { shouldDirty: true })} disabled={!canManage} label="Email notifications" description="Send important updates by email." />
-                <Switch checked={notificationForm.watch('in_app_notifications')} onChange={(v) => notificationForm.setValue('in_app_notifications', v, { shouldDirty: true })} disabled={!canManage} label="In-app notifications" description="Show notifications inside GOSIKA RMS." />
+                <Switch checked={notificationForm.watch('in_app_notifications')} onChange={(v) => notificationForm.setValue('in_app_notifications', v, { shouldDirty: true })} disabled={!canManage} label="In-app notifications" description="Show notifications inside GOSIKA." />
                 <Switch checked={notificationForm.watch('order_notifications')} onChange={(v) => notificationForm.setValue('order_notifications', v, { shouldDirty: true })} disabled={!canManage} label="Order notifications" description="New orders, status changes, and cancellations." />
                 <Switch checked={notificationForm.watch('inventory_notifications')} onChange={(v) => notificationForm.setValue('inventory_notifications', v, { shouldDirty: true })} disabled={!canManage} label="Inventory notifications" description="Low stock, wastage, and stock movement alerts." />
               </div>

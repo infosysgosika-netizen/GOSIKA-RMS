@@ -35,8 +35,4 @@ return [
         ],
     ],
 
-    'esewa' => [
-        'intent_production_url' => env('ESEWA_INTENT_PRODUCTION_URL'),
-    ],
-
 ];

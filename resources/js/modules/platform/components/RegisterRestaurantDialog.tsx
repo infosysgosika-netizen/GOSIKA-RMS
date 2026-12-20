@@ -18,10 +18,12 @@ import { FormField } from '@/components/ui/form-field'
 import { Input, Select } from '@/components/ui/input'
 import { normalizeApiError } from '@/lib/api/client'
 import type { SubscriptionPlan } from '@/types'
+import type { BusinessType } from '@/modules/business/api'
 import { platformApi } from '../api'
 
 const schema = z.object({
-  name: z.string().min(2, 'Restaurant name is required'),
+  name: z.string().min(2, 'Business name is required'),
+  business_type_code: z.string().min(1, 'Select a business category'),
   owner_name: z.string().min(2, 'Owner name is required'),
   owner_email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
   phone: z.string().optional(),
@@ -34,6 +36,7 @@ type FormValues = z.infer<typeof schema>
 
 const DEFAULTS: FormValues = {
   name: '',
+  business_type_code: 'general_store',
   owner_name: '',
   owner_email: '',
   phone: '',
@@ -46,10 +49,12 @@ export function RegisterRestaurantDialog({
   open,
   onOpenChange,
   plans,
+  categories = [],
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   plans: SubscriptionPlan[]
+  categories?: BusinessType[]
 }) {
   const queryClient = useQueryClient()
 
@@ -69,6 +74,7 @@ export function RegisterRestaurantDialog({
     mutationFn: (values: FormValues) =>
       platformApi.createRestaurant({
         name: values.name.trim(),
+        business_type_code: values.business_type_code,
         owner_name: values.owner_name.trim(),
         owner_email: values.owner_email.trim(),
         phone: values.phone?.trim() || undefined,
@@ -103,22 +109,44 @@ export function RegisterRestaurantDialog({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-forest" /> Register a restaurant
+            <Building2 className="h-4 w-4 text-forest" /> Register a business
           </DialogTitle>
           <DialogDescription>
-            Creates the restaurant, its owner account and a trial subscription in one step.
+            Creates the business workspace, activates its industry modules, owner account, and trial subscription.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Restaurant name" htmlFor="reg-name" required error={errors.name?.message} className="sm:col-span-2">
+            <FormField label="Business name" htmlFor="reg-name" required error={errors.name?.message}>
               <Input
                 id="reg-name"
-                placeholder="Spice Garden"
+                placeholder="Gosika Mart / Spice Garden"
                 invalid={Boolean(errors.name)}
                 {...register('name')}
               />
+            </FormField>
+            <FormField label="Business category" htmlFor="reg-cat" required error={errors.business_type_code?.message}>
+              <Select id="reg-cat" invalid={Boolean(errors.business_type_code)} {...register('business_type_code')}>
+                {categories.length > 0 ? (
+                  categories.map((cat) => (
+                    <option key={cat.code} value={cat.code}>
+                      {cat.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="general_store">General Store</option>
+                    <option value="restaurant">Restaurant & Cafe</option>
+                    <option value="grocery">Grocery & Supermarket</option>
+                    <option value="fashion">Fashion & Clothing</option>
+                    <option value="electronics">Electronics & Mobile Shop</option>
+                    <option value="wholesale">Wholesale & Distribution</option>
+                    <option value="hardware">Hardware & Building Materials</option>
+                    <option value="services">Service-Based Business</option>
+                  </>
+                )}
+              </Select>
             </FormField>
             <FormField label="Owner name" htmlFor="reg-owner" required error={errors.owner_name?.message}>
               <Input
@@ -184,7 +212,7 @@ export function RegisterRestaurantDialog({
               Cancel
             </Button>
             <Button type="submit" loading={create.isPending}>
-              Register restaurant
+              Register business
             </Button>
           </DialogFooter>
         </form>

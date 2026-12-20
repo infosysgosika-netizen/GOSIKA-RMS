@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Restaurant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\BusinessType;
 use App\Models\EsewaGatewayConfiguration;
 use App\Models\EsewaPaymentTransaction;
 use App\Models\PlatformPayment;
@@ -21,6 +22,7 @@ use App\Services\Billing\BillingStatuses;
 use App\Services\Billing\InvoicePdfService;
 use App\Services\Billing\InvoiceService;
 use App\Services\Billing\SubscriptionLifecycleService;
+use App\Services\BusinessModuleService;
 use App\Services\Esewa\EsewaPaymentService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
@@ -38,6 +40,7 @@ class BillingController extends Controller
         private readonly SubscriptionLifecycleService $lifecycle,
         private readonly InvoiceService $invoiceService,
         private readonly InvoicePdfService $invoicePdf,
+        private readonly BusinessModuleService $businessModules,
     ) {
     }
 
@@ -61,6 +64,8 @@ class BillingController extends Controller
             ->where('is_archived', false)
             ->findOrFail($validated['plan_id']);
 
+        $this->ensurePlanMatchesTenantCategory($tenant, $plan);
+
         return ApiResponse::success(
             $this->lifecycle->previewPlanChange($tenant, $plan, $validated['billing_cycle']),
         );
@@ -72,7 +77,6 @@ class BillingController extends Controller
         $validated = $request->validate([
             'plan_id' => ['required', 'exists:subscription_plans,id'],
             'billing_cycle' => ['required', 'in:monthly,annual'],
-            'flow' => ['nullable', 'in:epay,intent'],
         ]);
 
         $plan = SubscriptionPlan::query()
@@ -80,7 +84,8 @@ class BillingController extends Controller
             ->where('is_archived', false)
             ->findOrFail($validated['plan_id']);
 
-        $flow = $validated['flow'] ?? 'epay';
+        $this->ensurePlanMatchesTenantCategory($tenant, $plan);
+
         $result = $this->lifecycle->requestPlanChange($tenant, $plan, $validated['billing_cycle'], $request->user());
 
         if (($result['status'] ?? null) === 'pending_payment' && isset($result['invoice'])) {
@@ -88,7 +93,7 @@ class BillingController extends Controller
             $invoice = $result['invoice'];
             $payment = null;
             if ((float) $invoice->balance_due > 0 && $invoice->status !== BillingStatuses::INVOICE_PAID) {
-                $payment = $this->startInvoicePayment($invoice, $flow);
+                $payment = $this->startInvoicePayment($invoice);
             }
 
             AuditLogger::log(
@@ -175,10 +180,6 @@ class BillingController extends Controller
     public function payInvoice(Request $request, int $id): JsonResponse
     {
         $tenantId = (int) app('currentTenantId');
-        $validated = $request->validate([
-            'flow' => ['nullable', 'in:epay,intent'],
-        ]);
-        $flow = $validated['flow'] ?? 'epay';
 
         $invoice = SubscriptionInvoice::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
@@ -192,7 +193,7 @@ class BillingController extends Controller
 
         return ApiResponse::success([
             'invoice' => $this->presentInvoiceSummary($invoice),
-            'payment' => $this->startInvoicePayment($invoice, $flow),
+            'payment' => $this->startInvoicePayment($invoice),
         ], 'Continue to eSewa to complete payment.');
     }
 
@@ -280,23 +281,19 @@ class BillingController extends Controller
         return ApiResponse::success($this->presentBillingProfile($tenant->refresh()), 'Billing profile updated.');
     }
 
-    private function startInvoicePayment(SubscriptionInvoice $invoice, string $flow = 'epay'): array
+    private function startInvoicePayment(SubscriptionInvoice $invoice): array
     {
         $configuration = EsewaGatewayConfiguration::query()->where('owner_key', 'platform')->first();
-        if (
-            ! $configuration?->enabled
-            || ($flow === 'epay' && (! $configuration->epay_enabled || ! $configuration->epay_secret_key))
-            || ($flow === 'intent' && (! $configuration->intent_enabled || ! $configuration->intent_access_key))
-        ) {
+        if (! $configuration?->enabled || ! $configuration->epay_enabled || ! $configuration->epaySecretForEnvironment()) {
             throw ValidationException::withMessages([
-                'payment' => ["Platform eSewa ({$flow}) is not configured for subscription payments."],
+                'payment' => ['Platform eSewa ePay is not configured for subscription payments.'],
             ]);
         }
 
         $returnUrl = url('/app/billing?invoice=' . $invoice->id);
         $payableAmount = (float) ($invoice->balance_due > 0 ? $invoice->balance_due : $invoice->total);
 
-        $transaction = DB::transaction(function () use ($invoice, $configuration, $returnUrl, $flow, $payableAmount) {
+        $transaction = DB::transaction(function () use ($invoice, $configuration, $returnUrl, $payableAmount) {
             $lockedInvoice = SubscriptionInvoice::query()
                 ->where('tenant_id', $invoice->tenant_id)
                 ->lockForUpdate()
@@ -316,7 +313,7 @@ class BillingController extends Controller
                 ->where('payment_owner_type', 'platform')
                 ->where('payable_type', SubscriptionInvoice::class)
                 ->where('payable_id', $lockedInvoice->id)
-                ->where('gateway_flow', $flow)
+                ->where('gateway_flow', 'epay')
                 ->where('status', 'pending')
                 ->where('created_at', '>=', now()->subMinutes(5))
                 ->latest('id')
@@ -330,6 +327,7 @@ class BillingController extends Controller
                 ->where('payment_owner_type', 'platform')
                 ->where('payable_type', SubscriptionInvoice::class)
                 ->where('payable_id', $lockedInvoice->id)
+                ->where('gateway_flow', 'epay')
                 ->where('status', 'pending')
                 ->update(['status' => 'failed']);
 
@@ -339,7 +337,6 @@ class BillingController extends Controller
                 null,
                 SubscriptionInvoice::class,
                 $lockedInvoice->id,
-                $flow,
                 $payableAmount,
                 $lockedInvoice->currency ?: 'NPR',
                 $returnUrl,
@@ -363,20 +360,21 @@ class BillingController extends Controller
             return $transaction;
         });
 
-        if ($flow === 'intent') {
-            return $this->esewaPayments->startIntent(
-                $transaction,
-                route('esewa.intent.callback', ['transaction_uuid' => $transaction->transaction_uuid]),
-                $returnUrl . '&payment=pending&transaction=' . urlencode($transaction->transaction_uuid) . '&flow=intent',
-                ['remarks' => 'Subscription invoice ' . $invoice->number],
-            ) + ['flow' => 'intent', 'transaction_uuid' => $transaction->transaction_uuid];
-        }
-
         return $this->esewaPayments->startEpay(
             $transaction,
             route('esewa.epay.success', ['transaction_uuid' => $transaction->transaction_uuid]),
             route('esewa.epay.failure', ['transaction_uuid' => $transaction->transaction_uuid]),
         ) + ['flow' => 'epay', 'transaction_uuid' => $transaction->transaction_uuid];
+    }
+
+    private function ensurePlanMatchesTenantCategory(Tenant $tenant, SubscriptionPlan $plan): void
+    {
+        $categoryCode = $this->businessModules->primaryProfile($tenant)?->businessType?->code;
+        if ($categoryCode && $plan->business_type_code && $plan->business_type_code !== $categoryCode) {
+            throw ValidationException::withMessages([
+                'plan_id' => ['This plan is not available for your business category.'],
+            ]);
+        }
     }
 
     private function payload(int $tenantId): array
@@ -389,11 +387,33 @@ class BillingController extends Controller
             ->latest('starts_at')
             ->first();
 
-        $plans = SubscriptionPlan::query()
+        $plansQuery = SubscriptionPlan::query()
             ->with('features')
             ->where('is_active', true)
             ->where('is_visible', true)
-            ->where('is_archived', false)
+            ->where('is_archived', false);
+
+        $primaryProfile = $this->businessModules->primaryProfile($tenant);
+        $businessTypeCode = $primaryProfile?->businessType?->code;
+
+        if ($businessTypeCode) {
+            $hasCategoryPlans = SubscriptionPlan::query()
+                ->where('is_active', true)
+                ->where('is_visible', true)
+                ->where('is_archived', false)
+                ->where('business_type_code', $businessTypeCode)
+                ->exists();
+
+            if ($hasCategoryPlans) {
+                $plansQuery->where('business_type_code', $businessTypeCode);
+            } else {
+                $plansQuery->whereNull('business_type_code');
+            }
+        } else {
+            $plansQuery->whereNull('business_type_code');
+        }
+
+        $plans = $plansQuery
             ->orderBy('sort_order')
             ->get()
             ->map(fn (SubscriptionPlan $p) => $this->presentPlan($p))

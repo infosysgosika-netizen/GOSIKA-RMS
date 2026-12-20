@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, Download, Info, Printer } from 'lucide-react'
+import { BarChart3, Download, FileSpreadsheet, Info, Printer } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -28,8 +28,10 @@ import {
   type Column,
 } from '@/components/ui'
 import { normalizeApiError } from '@/lib/api/client'
+import { exportBusinessCsv, exportBusinessExcel, printBusinessReport } from '@/lib/report-export'
 import { PERMISSIONS } from '@/lib/permissions'
 import { dateRangeFor, formatCurrency, formatDateTime } from '@/lib/utils'
+import { businessApi } from '@/modules/business/api'
 import { useAuthStore } from '@/stores/auth-store'
 import { reportsApi, type ReportKey } from '../api'
 
@@ -55,29 +57,68 @@ export default function ReportsPage() {
   const currency = user?.tenant?.currency ?? 'NPR'
   const branches = user?.branches ?? []
   const canExport = useAuthStore((s) => s.hasPermission(PERMISSIONS.REPORT_EXPORT))
+  const enabledModules = (user?.tenant as { enabled_modules?: string[] } | null | undefined)?.enabled_modules ?? ['restaurant']
+  const isRestaurant = enabledModules.includes('restaurant')
+  const availableReports = REPORT_TYPES.filter(
+    (item) => isRestaurant || !['waiters', 'wastage'].includes(item.key),
+  )
 
   const initialRange = dateRangeFor('month')
   const [report, setReport] = useState<ReportKey>('sales')
   const [from, setFrom] = useState(initialRange.from)
   const [to, setTo] = useState(initialRange.to)
   const [branchId, setBranchId] = useState<string>('all')
-  const [exporting, setExporting] = useState(false)
+
+  const profileQuery = useQuery({
+    queryKey: ['business', 'profile'],
+    queryFn: () => businessApi.profile(),
+    staleTime: 60_000,
+  })
 
   const query = useQuery({
     queryKey: ['reports', report, { from, to, branchId }],
     queryFn: () => reportsApi.get(report, { from, to, branch_id: branchId }),
   })
 
-  const handleExport = async () => {
-    setExporting(true)
-    try {
-      await reportsApi.exportCsv(report, { from, to, branch_id: branchId })
-      toast.success('CSV report downloaded')
-    } catch (error) {
-      toast.error(normalizeApiError(error).message)
-    } finally {
-      setExporting(false)
+  const buildReportMeta = () => {
+    const profile = profileQuery.data?.profile
+    const tenant = profileQuery.data?.tenant
+    const branchLabel =
+      branchId === 'all'
+        ? 'All accessible branches'
+        : branches.find((b) => String(b.id) === String(branchId))?.name ?? 'Selected branch'
+    return {
+      businessName: tenant?.name ?? user?.tenant?.name ?? 'GOSIKA Business',
+      legalName: profile?.legal_name ?? tenant?.name ?? user?.tenant?.name,
+      address: tenant?.address,
+      city: tenant?.city,
+      phone: tenant?.phone,
+      email: user?.email,
+      panNumber: profile?.pan_number,
+      vatNumber: profile?.vat_registered ? profile?.vat_number : null,
+      branchLabel,
+      dateFrom: from,
+      dateTo: to,
+      currency,
+      generatedBy: user?.name,
     }
+  }
+
+  const handlePrint = () => {
+    if (!query.data) return
+    printBusinessReport(query.data, buildReportMeta())
+  }
+
+  const handleExportExcel = () => {
+    if (!query.data) return
+    exportBusinessExcel(query.data, buildReportMeta())
+    toast.success('Excel report downloaded with auto-sized columns')
+  }
+
+  const handleExportCsv = () => {
+    if (!query.data) return
+    exportBusinessCsv(query.data, buildReportMeta())
+    toast.success('CSV report downloaded with business details')
   }
 
   const data = query.data
@@ -107,13 +148,18 @@ export default function ReportsPage() {
         description="Accurate operational, tax, inventory, and margin reports calculated from live transactions."
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <Button variant="secondary" size="sm" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" /> Print
+            <Button variant="secondary" size="sm" onClick={handlePrint} disabled={!query.data}>
+              <Printer className="h-4 w-4" /> Print Report
             </Button>
             {canExport ? (
-              <Button size="sm" onClick={handleExport} loading={exporting}>
-                <Download className="h-4 w-4" /> Export CSV
-              </Button>
+              <>
+                <Button variant="secondary" size="sm" onClick={handleExportExcel} disabled={!query.data}>
+                  <FileSpreadsheet className="h-4 w-4" /> Export Excel
+                </Button>
+                <Button size="sm" onClick={handleExportCsv} disabled={!query.data}>
+                  <Download className="h-4 w-4" /> Export CSV
+                </Button>
+              </>
             ) : null}
           </div>
         }
@@ -124,7 +170,7 @@ export default function ReportsPage() {
           <div className="min-w-[210px] flex-1">
             <label className="mb-1 block text-xs font-medium text-muted">Report type</label>
             <Select value={report} onChange={(e) => setReport(e.target.value as ReportKey)}>
-              {REPORT_TYPES.map((item) => (
+              {availableReports.map((item) => (
                 <option key={item.key} value={item.key}>
                   {item.label}
                 </option>

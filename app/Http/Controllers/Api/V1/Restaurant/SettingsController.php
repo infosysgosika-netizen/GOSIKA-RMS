@@ -141,7 +141,7 @@ class SettingsController extends Controller
             ],
             'receipt' => [
                 'header' => (string) $val('header', $tenant->name),
-                'footer' => (string) $val('footer', 'Thank you for dining with us.'),
+                'footer' => (string) $val('footer', 'Thank you for your business!'),
                 'show_logo' => (bool) $val('show_logo', true),
                 'show_tax' => (bool) $val('show_tax', true),
                 'paper_size' => (string) $val('paper_size', '80mm'),

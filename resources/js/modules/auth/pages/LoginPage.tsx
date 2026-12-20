@@ -1,6 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Lock, Mail, Utensils, BarChart3, ChefHat } from 'lucide-react'
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ShieldCheck,
+  Store,
+  Shirt,
+  Smartphone,
+  Truck,
+  UtensilsCrossed,
+  BarChart3,
+  Layers3,
+  ReceiptText,
+} from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -20,6 +34,59 @@ const schema = z.object({
 
 type LoginForm = z.infer<typeof schema>
 
+const DEMO_ACCOUNTS = [
+  {
+    label: 'Super Admin',
+    org: 'Platform Control Center',
+    email: 'admin@gosika.test',
+    badge: 'Platform',
+    icon: ShieldCheck,
+    color: 'text-slate-900 bg-slate-100 border-slate-200',
+  },
+  {
+    label: 'Spice Garden',
+    org: 'Restaurant & Cafe',
+    email: 'owner@spicegarden.test',
+    badge: 'Restaurant',
+    icon: UtensilsCrossed,
+    color: 'text-amber-700 bg-amber-50 border-amber-200',
+  },
+  {
+    label: 'Everest Mart',
+    org: 'General Store & Retail',
+    email: 'owner@everestmart.test',
+    badge: 'Retail',
+    icon: Store,
+    color: 'text-blue-700 bg-blue-50 border-blue-200',
+  },
+  {
+    label: 'Himalayan Threads',
+    org: 'Fashion & Clothing',
+    email: 'owner@himalayanthreads.test',
+    badge: 'Fashion',
+    icon: Shirt,
+    color: 'text-purple-700 bg-purple-50 border-purple-200',
+  },
+  {
+    label: 'TechZone Nepal',
+    org: 'Electronics & Mobile',
+    email: 'owner@techzone.test',
+    badge: 'Electronics',
+    icon: Smartphone,
+    color: 'text-sky-700 bg-sky-50 border-sky-200',
+  },
+  {
+    label: 'Koshi Wholesale',
+    org: 'Wholesale & Distribution',
+    email: 'owner@koshiwholesale.test',
+    badge: 'Wholesale',
+    icon: Truck,
+    color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+  },
+]
+
+const DEMO_PASSWORD = 'Password123!'
+
 export default function LoginPage() {
   const login = useLogin()
   const token = useAuthStore((s) => s.token)
@@ -31,6 +98,7 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(schema),
@@ -50,23 +118,29 @@ export default function LoginPage() {
     })
   }
 
+  const fillDemo = (email: string) => {
+    setValue('email', email, { shouldValidate: true })
+    setValue('password', DEMO_PASSWORD, { shouldValidate: true })
+    setFormError(null)
+  }
+
   return (
-    <div className="grid min-h-screen bg-canvas lg:grid-cols-[1.05fr_1fr]">
+    <div className="grid min-h-screen bg-[#F8FAFC] lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <div className="relative hidden overflow-hidden bg-forest-950 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+      <div className="relative hidden overflow-hidden bg-[#111827] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
         <div
-          className="pointer-events-none absolute inset-0 opacity-[0.14]"
+          className="pointer-events-none absolute inset-0 opacity-20"
           style={{
             backgroundImage:
-              'radial-gradient(ellipse at 20% 10%, #FFD21A 0%, transparent 45%), radial-gradient(ellipse at 90% 80%, #F97316 0%, transparent 40%)',
+              'radial-gradient(ellipse at 15% 15%, #2563EB 0%, transparent 50%), radial-gradient(ellipse at 85% 85%, #16A34A 0%, transparent 45%)',
           }}
         />
         <div
-          className="pointer-events-none absolute inset-0 opacity-[0.035]"
+          className="pointer-events-none absolute inset-0 opacity-[0.04]"
           style={{
             backgroundImage:
               'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
-            backgroundSize: '56px 56px',
+            backgroundSize: '48px 48px',
           }}
         />
 
@@ -75,83 +149,69 @@ export default function LoginPage() {
         </div>
 
         <div className="relative max-w-lg">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-lime">
-            <span className="h-1.5 w-1.5 rounded-full bg-lime" />
-            Restaurant Operating System
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
+            Multi-Industry Business OS
           </p>
-          <h1 className="text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] xl:text-[46px]">
-            Every table, ticket and till — running on one platform.
+          <h1 className="text-[38px] font-semibold leading-[1.1] tracking-[-0.03em] xl:text-[44px]">
+            One platform for every business, branch and bill in Nepal.
           </h1>
-          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/60">
-            GOSIKA RMS connects your front of house, kitchen and back office with real-time
-            data, so every service runs sharper than the last.
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-300">
+            From restaurants and general stores to fashion, electronics, and wholesale distribution
+            — GOSIKA unifies POS, inventory, ledgers, billing, and platform administration.
           </p>
 
           <div className="mt-9 grid grid-cols-3 gap-4 border-t border-white/10 pt-7">
             {[
-              { icon: Utensils, title: 'POS & Orders', copy: 'Fast, touch-first billing' },
-              { icon: ChefHat, title: 'Kitchen Display', copy: 'Live ticket routing' },
-              { icon: BarChart3, title: 'Analytics', copy: 'Decisions from real data' },
+              { icon: Layers3, title: '14 Categories', copy: 'Modular industry suite' },
+              { icon: ReceiptText, title: 'POS & Billing', copy: 'Retail, dining & fiscal' },
+              { icon: BarChart3, title: 'Live Analytics', copy: 'Multi-branch insights' },
             ].map((feature) => (
               <div key={feature.title}>
-                <feature.icon className="mb-2 h-4 w-4 text-lime" />
+                <feature.icon className="mb-2 h-4 w-4 text-blue-400" />
                 <p className="text-xs font-semibold text-white">{feature.title}</p>
-                <p className="mt-0.5 text-[11px] leading-snug text-white/45">{feature.copy}</p>
+                <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{feature.copy}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative flex items-end justify-between gap-6">
-          <blockquote className="max-w-sm border-l-2 border-lime/60 pl-4">
-            <p className="text-[13px] leading-relaxed text-white/70">
-              “We replaced three systems with GOSIKA RMS. Service is faster and our month-end
-              numbers finally match the floor.”
-            </p>
-            <footer className="mt-2 text-[11px] text-white/40">
-              Restaurant Group Operator · Kathmandu
-            </footer>
-          </blockquote>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-white/25">
-            Built by GOSIKA INFOSYS
-          </p>
+        <div className="relative flex items-center justify-between text-xs text-slate-400">
+          <span>GOSIKA INFOSYS PVT. LTD.</span>
+          <span>Nepal · Multi-Tenant SaaS</span>
         </div>
       </div>
 
-      {/* Form panel */}
-      <div className="flex flex-col">
-        <div className="flex items-center justify-between px-6 py-5 lg:px-10">
+      {/* Sign in + Quick Test Mockup Panel */}
+      <div className="flex flex-col items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md space-y-6">
           <div className="lg:hidden">
-            <Logo />
+            <Logo size="md" showTagline />
           </div>
-          <p className="hidden text-xs text-muted lg:block">Secure workspace sign-in</p>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium text-muted">
-            <Lock className="h-3 w-3" /> 256-bit TLS
-          </span>
-        </div>
 
-        <div className="flex flex-1 items-center justify-center px-6 pb-10 pt-4 sm:px-10">
-          <div className="w-full max-w-[420px]">
-            <h2 className="text-[26px] font-semibold tracking-[-0.02em] text-ink">Sign in to GOSIKA RMS</h2>
-            <p className="mt-1.5 text-sm text-muted">
-              Use your workspace credentials. Access is scoped to your restaurant and role.
-            </p>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <div className="mb-6">
+              <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Access your Gosika Business or Platform Admin workspace.
+              </p>
+            </div>
 
             {formError ? (
-              <div className="mt-5 rounded-lg border border-danger/20 bg-red-50 px-3.5 py-3 text-[13px] text-danger">
+              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
                 {formError}
               </div>
             ) : null}
 
-            <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
-              <FormField label="Work email" htmlFor="email" required error={errors.email?.message}>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+              <FormField label="Email address" htmlFor="email" required error={errors.email?.message}>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" />
+                  <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@restaurant.com"
+                    placeholder="name@company.com"
                     className="pl-9"
                     invalid={Boolean(errors.email)}
                     {...register('email')}
@@ -161,12 +221,12 @@ export default function LoginPage() {
 
               <FormField label="Password" htmlFor="password" required error={errors.password?.message}>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" />
+                  <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    placeholder="Enter your password"
+                    placeholder="••••••••"
                     className="pl-9 pr-10"
                     invalid={Boolean(errors.password)}
                     {...register('password')}
@@ -174,45 +234,68 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted transition-colors hover:bg-canvas hover:text-ink"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </FormField>
 
-              <div className="flex items-center justify-between">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
+              <div className="flex items-center justify-between text-xs">
+                <label className="flex items-center gap-2 text-slate-600 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="h-3.5 w-3.5 rounded border-line accent-[#C91D24]"
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600"
                     {...register('remember')}
                   />
-                  Keep me signed in
+                  Remember me
                 </label>
-                <Link to="/forgot-password" className="text-xs font-semibold text-forest hover:underline">
+                <Link to="/forgot-password" className="font-medium text-blue-600 hover:underline">
                   Forgot password?
                 </Link>
               </div>
 
-              <Button type="submit" size="lg" className="w-full" loading={login.isPending}>
+              <Button
+                type="submit"
+                className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
+                loading={login.isPending}
+              >
                 Sign in to workspace
               </Button>
             </form>
-
-            <p className="mt-6 text-center text-[11px] leading-relaxed text-muted">
-              By signing in you agree to the GOSIKA RMS acceptable use policy. <br className="hidden sm:block" />
-              Need a workspace?{' '}
-              <a href="mailto:sales@gosika.com" className="font-semibold text-forest hover:underline">
-                Talk to sales
-              </a>
-            </p>
           </div>
-        </div>
 
-        <div className="border-t border-line px-6 py-4 text-center text-[10px] text-muted lg:px-10">
-          © {new Date().getFullYear()} GOSIKA INFOSYS PVT. LTD. · GOSIKA RMS is a commercial product.
+          {/* Quick-fill Test Mockup Accounts */}
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Test Accounts (Password: <code className="text-slate-900">Password123!</code>)
+              </p>
+              <span className="text-[10px] font-medium text-slate-400">Click to fill</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {DEMO_ACCOUNTS.map((acc) => {
+                const Icon = acc.icon
+                return (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => fillDemo(acc.email)}
+                    className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition-colors hover:border-blue-400 hover:bg-blue-50/40"
+                  >
+                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${acc.color}`}>
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900">{acc.label}</p>
+                      <p className="truncate text-[10px] text-slate-500">{acc.org}</p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>

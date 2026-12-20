@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Support\ApiResponse;
+use App\Support\TenantCategoryFilter;
 use Illuminate\Http\JsonResponse;
 
 class PlatformDashboardController extends Controller
@@ -110,6 +111,7 @@ class PlatformDashboardController extends Controller
             ],
             'revenue_trend' => $revenueTrend,
             'plan_distribution' => $planDistribution,
+            'category_distribution' => TenantCategoryFilter::distribution(),
             'recent_activities' => $recentActivities,
             'renewals' => $renewals,
         ]);

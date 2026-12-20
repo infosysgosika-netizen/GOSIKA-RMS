@@ -12,7 +12,7 @@ export default function PlatformPaymentGatewaysPage() {
       <PageHeader
         eyebrow="Platform Settings"
         title="Payment gateway settings"
-        description="Configure the platform-level eSewa merchant credentials used for restaurant subscription payments."
+        description="Configure the platform-level eSewa merchant credentials used for business subscription payments."
       />
       <EsewaGatewaySettings endpoint="/platform/payment-gateways/esewa" />
     </div>

@@ -16,6 +16,7 @@ use App\Services\Billing\BillingStatuses;
 use App\Services\Billing\SubscriptionLifecycleService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\TenantCategoryFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,8 +43,18 @@ class PlatformSubscriptionController extends Controller
             $query->whereHas('tenant', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('owner_email', 'like', "%{$search}%"));
         }
 
+        TenantCategoryFilter::apply($query, $request->string('business_type')->trim()->value());
+
         $paginator = $query->latest('starts_at')->paginate(min(100, max(1, $request->integer('per_page', 15))));
-        $paginator->getCollection()->transform(fn (Subscription $sub) => $this->present($sub));
+        $categoryMap = TenantCategoryFilter::mapForTenants($paginator->getCollection()->pluck('tenant_id')->all());
+        $paginator->getCollection()->transform(function (Subscription $sub) use ($categoryMap) {
+            $data = $this->present($sub);
+            $cat = $categoryMap[$sub->tenant_id] ?? ['code' => 'restaurant', 'name' => 'Restaurant & Cafe'];
+            $data['business_type_code'] = $cat['code'];
+            $data['business_type_name'] = $cat['name'];
+
+            return $data;
+        });
 
         return ApiResponse::paginated($paginator);
     }

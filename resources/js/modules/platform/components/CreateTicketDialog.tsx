@@ -93,7 +93,7 @@ export function CreateTicketDialog({
             <LifeBuoy className="h-4 w-4 text-forest" /> New support ticket
           </DialogTitle>
           <DialogDescription>
-            Log an issue on behalf of a restaurant or record an internal platform request.
+            Log an issue on behalf of a business or record an internal platform request.
           </DialogDescription>
         </DialogHeader>
 
@@ -108,13 +108,13 @@ export function CreateTicketDialog({
           </FormField>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Restaurant" htmlFor="ticket-restaurant" hint="Leave blank for a general ticket.">
+            <FormField label="Business" htmlFor="ticket-restaurant" hint="Leave blank for a general ticket.">
               <Select
                 id="ticket-restaurant"
                 disabled={restaurantsLoading}
                 {...register('tenant_id')}
               >
-                <option value="">{restaurantsLoading ? 'Loading restaurants…' : 'No restaurant'}</option>
+                <option value="">{restaurantsLoading ? 'Loading businesses…' : 'No business'}</option>
                 {restaurants.map((restaurant) => (
                   <option key={restaurant.id} value={restaurant.id}>
                     {restaurant.name}

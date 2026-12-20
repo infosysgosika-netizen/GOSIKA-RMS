@@ -42,8 +42,11 @@ export function PlanCard({
       <div className="flex-1 p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-semibold text-ink">{plan.name}</h3>
+              <Badge variant="info">
+                {(plan as { business_type_name?: string }).business_type_name ?? 'All Categories'}
+              </Badge>
               {!plan.is_active ? <Badge variant="neutral">Inactive</Badge> : null}
             </div>
             <p className="mt-1 min-h-[32px] text-[13px] leading-relaxed text-muted">

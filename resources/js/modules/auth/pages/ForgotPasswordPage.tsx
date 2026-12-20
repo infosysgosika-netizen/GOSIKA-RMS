@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
             <>
               <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink">Reset your password</h1>
               <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                Enter the email address linked to your GOSIKA RMS account and we'll send a secure reset link.
+                Enter the email address linked to your GOSIKA account and we'll send a secure reset link.
               </p>
               <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
                 <FormField label="Work email" htmlFor="email" required error={errors.email?.message}>
@@ -76,7 +76,7 @@ export default function ForgotPasswordPage() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@restaurant.com"
+                    placeholder="name@company.com"
                     invalid={Boolean(errors.email)}
                     {...register('email')}
                   />

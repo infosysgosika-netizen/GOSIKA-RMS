@@ -7,9 +7,9 @@
     <meta name="theme-color" content="#C91D24" />
     <meta
       name="description"
-      content="GOSIKA RMS — the operating system for modern restaurants. Point of sale, kitchen display, inventory, analytics and more."
+      content="GOSIKA — multi-industry business management, POS, billing, inventory and analytics platform."
     />
-    <title>GOSIKA RMS · Restaurant Management System</title>
+    <title>GOSIKA · Business Management Platform</title>
     @viteReactRefresh
     @vite(['resources/js/main.tsx'])
   </head>

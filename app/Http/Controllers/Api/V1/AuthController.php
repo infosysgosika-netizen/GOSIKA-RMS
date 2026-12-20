@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\User;
+use App\Services\BusinessModuleService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use App\Support\Presenters;
@@ -226,6 +227,10 @@ class AuthController extends Controller
                 'slug' => $subscription->plan->slug,
             ] : null;
 
+            $moduleService = app(BusinessModuleService::class);
+            $businessProfile = $moduleService->primaryProfile($tenant);
+            $enabledModules = $moduleService->enabledModuleKeys($tenant);
+
             $tenant = [
                 'id' => $tenant->id,
                 'uuid' => $tenant->uuid,
@@ -236,6 +241,8 @@ class AuthController extends Controller
                 'timezone' => $tenant->timezone,
                 'status' => $tenant->status,
                 'plan' => $plan,
+                'business_type' => $businessProfile?->businessType?->code ?? 'restaurant',
+                'enabled_modules' => $enabledModules,
             ];
         }
 

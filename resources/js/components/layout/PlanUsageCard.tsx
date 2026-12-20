@@ -22,7 +22,7 @@ export function PlanUsageCard() {
         </Link>
       </div>
       <p className="mt-1.5 truncate text-[11px] font-medium text-ink">
-        {tenant?.name ?? 'GOSIKA RMS workspace'}
+        {tenant?.name ?? 'GOSIKA workspace'}
       </p>
       <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
         <Building2 className="h-3.5 w-3.5 shrink-0" />

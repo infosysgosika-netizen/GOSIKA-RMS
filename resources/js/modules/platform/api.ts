@@ -100,8 +100,12 @@ export const platformApi = {
     postData<Subscription>(`/platform/subscriptions/${id}/reactivate`, reason ? { reason } : {}),
 
   /* Plans */
-  listPlans: () => getData<SubscriptionPlan[]>('/platform/plans'),
-  listPlanFeatures: () => getData<import('./types').PlanFeatureOption[]>('/platform/plan-features'),
+  listPlans: (params?: Params) => getData<SubscriptionPlan[]>('/platform/plans', params),
+  listPlanFeatures: (businessType?: string) =>
+    getData<import('./types').PlanFeatureOption[]>(
+      '/platform/plan-features',
+      businessType ? { business_type: businessType } : undefined,
+    ),
   createPlan: (payload: PlanPayload) => postData<SubscriptionPlan>('/platform/plans', payload),
   updatePlan: (id: number | string, payload: PlanPayload) =>
     patchData<SubscriptionPlan>(`/platform/plans/${id}`, payload),
@@ -153,7 +157,7 @@ export const platformApi = {
     postData<PlatformPayment>(`/platform/payments/${id}/refund`, payload),
 
   /* Analytics */
-  analytics: (params: { from: string; to: string }) =>
+  analytics: (params: { from: string; to: string; business_type?: string }) =>
     getData<PlatformAnalytics>('/platform/analytics', params),
 
   /* Support */

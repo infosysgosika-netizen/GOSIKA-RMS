@@ -110,7 +110,7 @@ export function CreateManualInvoiceDialog({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     const next: Record<string, string> = {}
-    if (!tenantId) next.tenant_id = 'Select a restaurant'
+    if (!tenantId) next.tenant_id = 'Select a business'
     if (items.length === 0) next.items = 'Add at least one line item'
 
     const parsedItems: ManualInvoicePayload['items'] = []
@@ -165,20 +165,20 @@ export function CreateManualInvoiceDialog({
             <FilePlus2 className="h-4 w-4 text-forest" /> Create manual invoice
           </DialogTitle>
           <DialogDescription>
-            Issue an itemized invoice directly to a restaurant workspace.
+            Issue an itemized invoice directly to a business workspace.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-3">
-            <FormField label="Restaurant" htmlFor="inv-tenant" required error={errors.tenant_id}>
+            <FormField label="Business" htmlFor="inv-tenant" required error={errors.tenant_id}>
               <Select
                 id="inv-tenant"
                 value={tenantId}
                 onChange={(e) => setTenantId(e.target.value)}
                 invalid={Boolean(errors.tenant_id)}
               >
-                <option value="">Select restaurant</option>
+                <option value="">Select business</option>
                 {(restaurants.data?.data ?? []).map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}

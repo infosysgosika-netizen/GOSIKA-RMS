@@ -105,6 +105,11 @@ export default function PlatformDashboardPage() {
     value: distributionValue(item),
     color: item.color,
   }))
+  const categoryDistribution = (data.category_distribution ?? []).map((item) => ({
+    name: item.name,
+    value: item.count,
+    color: item.color,
+  }))
   const activities = data.recent_activities ?? []
   const renewals = data.renewals ?? []
 
@@ -113,14 +118,14 @@ export default function PlatformDashboardPage() {
       <PageHeader
         eyebrow="Super Admin"
         title="Platform overview"
-        description="A live view of every restaurant, subscription and rupee flowing through GOSIKA RMS."
+        description="A live view of every business, subscription and rupee flowing through GOSIKA."
         actions={
           <>
             <Link to="/platform/analytics" className={buttonVariants({ variant: 'secondary', size: 'md' })}>
               View analytics
             </Link>
-            <Link to="/platform/restaurants" className={buttonVariants({ variant: 'primary', size: 'md' })}>
-              <Store className="h-4 w-4" /> Restaurants
+            <Link to="/platform/businesses" className={buttonVariants({ variant: 'primary', size: 'md' })}>
+              <Store className="h-4 w-4" /> Businesses
             </Link>
           </>
         }
@@ -128,12 +133,12 @@ export default function PlatformDashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
-          label="Total restaurants"
+          label="Total businesses"
           value={summary.total_restaurants ?? 0}
           change={summary.restaurants_change_percent ?? null}
           hint="on the platform"
           icon={<Store />}
-          href="/platform/restaurants"
+          href="/platform/businesses"
         />
         <StatCard
           label="Active subscriptions"
@@ -148,14 +153,14 @@ export default function PlatformDashboardPage() {
           value={summary.trial_accounts ?? 0}
           hint="in trial period"
           icon={<FlaskConical />}
-          href="/platform/restaurants?status=trial"
+          href="/platform/businesses?status=trial"
         />
         <StatCard
           label="Suspended accounts"
           value={summary.suspended_accounts ?? 0}
           hint="access restricted"
           icon={<Ban />}
-          href="/platform/restaurants?status=suspended"
+          href="/platform/businesses?status=suspended"
         />
         <StatCard
           label="Monthly recurring revenue"
@@ -192,7 +197,7 @@ export default function PlatformDashboardPage() {
               <EmptyState
                 icon={<BadgeDollarSign />}
                 title="No revenue recorded yet"
-                description="Revenue will appear here as restaurant subscriptions are billed."
+                description="Revenue will appear here as business subscriptions are billed."
               />
             ) : (
               <AreaTrendChart data={revenueData} height={288} />
@@ -212,6 +217,38 @@ export default function PlatformDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {categoryDistribution.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Businesses by industry category</CardTitle>
+              <CardDescription>Distribution of registered workspaces across all supported categories.</CardDescription>
+            </div>
+            <Link to="/platform/business-categories" className="text-xs font-semibold text-forest hover:underline">
+              Manage categories
+            </Link>
+          </CardHeader>
+          <CardContent className="grid gap-6 md:grid-cols-2 md:items-center">
+            <DonutChart data={categoryDistribution} height={220} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              {categoryDistribution.map((item) => (
+                <Link
+                  key={item.name}
+                  to="/platform/businesses"
+                  className="flex items-center justify-between rounded-lg border border-line bg-canvas px-3 py-2 text-xs hover:border-forest/40"
+                >
+                  <span className="flex items-center gap-2 font-medium text-ink">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                    {item.name}
+                  </span>
+                  <span className="font-semibold tabular-nums text-ink">{item.value}</span>
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -273,7 +310,7 @@ export default function PlatformDashboardPage() {
             ) : (
               <ul className="divide-y divide-line">
                 {renewals.slice(0, 6).map((item) => {
-                  const tenantName = item.tenant?.name ?? item.restaurant_name ?? item.tenant_name ?? 'Restaurant'
+                  const tenantName = item.tenant?.name ?? item.restaurant_name ?? item.tenant_name ?? 'Business'
                   const planName = item.plan?.name ?? item.plan_name ?? 'Subscription'
                   const subscriptionId = item.subscription_id ?? item.id
                   return (
@@ -313,7 +350,7 @@ export default function PlatformDashboardPage() {
         description={
           renewTarget
             ? `This will extend the subscription for ${
-                renewTarget.tenant?.name ?? renewTarget.restaurant_name ?? renewTarget.tenant_name ?? 'this restaurant'
+                renewTarget.tenant?.name ?? renewTarget.restaurant_name ?? renewTarget.tenant_name ?? 'this business'
               } and raise a renewal invoice.`
             : undefined
         }

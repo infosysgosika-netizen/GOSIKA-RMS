@@ -105,7 +105,7 @@ export default function PlatformPaymentDetailPage() {
           <CardHeader>
             <div>
               <CardTitle>Payment {payment.reference}</CardTitle>
-              <CardDescription>{payment.tenant?.name ?? 'Restaurant'}</CardDescription>
+              <CardDescription>{payment.tenant?.name ?? 'Business'}</CardDescription>
             </div>
             <StatusBadge status={payment.status} />
           </CardHeader>

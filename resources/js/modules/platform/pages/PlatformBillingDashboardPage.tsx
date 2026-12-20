@@ -24,6 +24,7 @@ import { ErrorState } from '@/components/ui/states'
 import { normalizeApiError } from '@/lib/api/client'
 import { formatCurrency, titleCase } from '@/lib/utils'
 import { platformApi } from '../api'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { AreaTrendChart, BarTrendChart, DonutChart } from '../components/charts'
 
 const PAYMENT_METHODS = ['cash', 'card', 'esewa', 'khalti', 'fonepay', 'bank_transfer', 'other']
@@ -35,6 +36,7 @@ export default function PlatformBillingDashboardPage() {
   const [to, setTo] = useState('')
   const [planId, setPlanId] = useState('')
   const [tenantId, setTenantId] = useState('')
+  const [businessType, setBusinessType] = useState('')
   const [method, setMethod] = useState('')
   const [invoiceStatus, setInvoiceStatus] = useState('')
   const [paymentStatus, setPaymentStatus] = useState('')
@@ -44,6 +46,7 @@ export default function PlatformBillingDashboardPage() {
     to: to || undefined,
     plan_id: planId || undefined,
     tenant_id: tenantId || undefined,
+    business_type: businessType || undefined,
     method: method || undefined,
     invoice_status: invoiceStatus || undefined,
     payment_status: paymentStatus || undefined,
@@ -88,13 +91,14 @@ export default function PlatformBillingDashboardPage() {
     },
   })
 
-  const hasFilters = Boolean(from || to || planId || tenantId || method || invoiceStatus || paymentStatus)
+  const hasFilters = Boolean(from || to || planId || tenantId || businessType || method || invoiceStatus || paymentStatus)
 
   const clearFilters = () => {
     setFrom('')
     setTo('')
     setPlanId('')
     setTenantId('')
+    setBusinessType('')
     setMethod('')
     setInvoiceStatus('')
     setPaymentStatus('')
@@ -161,7 +165,12 @@ export default function PlatformBillingDashboardPage() {
 
       <Card>
         <CardContent className="p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+            <BusinessCategorySelect
+              value={businessType}
+              onChange={setBusinessType}
+              className="w-full"
+            />
             <Input
               type="date"
               value={from}
@@ -187,9 +196,9 @@ export default function PlatformBillingDashboardPage() {
             <Select
               value={tenantId}
               onChange={(e) => setTenantId(e.target.value)}
-              aria-label="Filter by restaurant"
+              aria-label="Filter by business"
             >
-              <option value="">All restaurants</option>
+              <option value="">All businesses</option>
               {(restaurants.data?.data ?? []).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}

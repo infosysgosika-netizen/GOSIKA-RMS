@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Services\Esewa\EpayV2Gateway;
-use App\Services\Esewa\IntentPaymentGateway;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
@@ -15,7 +15,7 @@ use Tests\TestCase;
 class EsewaGatewayTest extends TestCase
 {
     #[Test]
-    public function epay_signature_matches_the_official_hmac_sha256_example(): void
+    public function epay_signature_uses_the_documented_hmac_sha256_field_order(): void
     {
         $gateway = new EpayV2Gateway;
         $signature = $gateway->sign([
@@ -93,66 +93,83 @@ class EsewaGatewayTest extends TestCase
     }
 
     #[Test]
-    public function intent_uses_its_own_signed_fields_and_callback_signature(): void
+    public function epay_status_check_rejects_mismatched_fields_and_complete_without_reference(): void
     {
-        $gateway = new IntentPaymentGateway;
-        $request = $gateway->signedPayload([
-            'product_code' => 'INTENT',
-            'amount' => '100.00',
-            'transaction_uuid' => 'txn-123',
-        ], 'intent-access-key', ['product_code', 'amount', 'transaction_uuid']);
-
-        $this->assertSame('product_code,amount,transaction_uuid', $request['signed_field_names']);
-        $callback = [
-            'product_code' => 'INTENT',
-            'amount' => '100',
-            'reference_code' => '000DTSM',
-            'correlation_id' => 'corr-123',
-            'status' => 'SUCCESS',
+        $response = [
+            'product_code' => 'EPAYTEST',
+            'transaction_uuid' => 'order-123',
+            'total_amount' => 100,
+            'status' => 'COMPLETE',
+            'ref_id' => '0001TS9',
         ];
-        $callback['signed_field_names'] = 'product_code,amount,reference_code,correlation_id,status';
-        $callback['signature'] = $gateway->sign(
-            $callback,
-            'intent-access-key',
-            explode(',', $callback['signed_field_names']),
-        );
-
-        $this->assertTrue($gateway->verifyCallback($callback, 'intent-access-key'));
-        $callback['amount'] = '1';
-        $this->assertFalse($gateway->verifyCallback($callback, 'intent-access-key'));
-    }
-
-    #[Test]
-    public function intent_uses_the_official_sandbox_status_endpoint(): void
-    {
-        $gateway = new IntentPaymentGateway;
-
-        $this->assertSame(
-            'https://rc-checkout.esewa.com.np/api/client/intent/payment/status',
-            $gateway->endpoint('sandbox', 'status'),
-        );
-    }
-
-    #[Test]
-    public function intent_connection_probe_sends_a_signed_status_request(): void
-    {
-        $url = 'https://rc-checkout.esewa.com.np/api/client/intent/payment/status';
-        $accessKey = 'intent-access-key';
-        Http::fake([$url => Http::response(['code' => 'IP-400'], 400)]);
-
-        (new IntentPaymentGateway)->probe($url, 'INTENT', $accessKey);
-
-        Http::assertSent(function (Request $request) use ($url, $accessKey): bool {
-            $payload = $request->data();
-
-            return $request->url() === $url
-                && $payload['product_code'] === 'INTENT'
-                && $payload['signed_field_names'] === 'booking_id,product_code,correlation_id'
-                && $payload['signature'] === (new IntentPaymentGateway)->sign(
-                    $payload,
-                    $accessKey,
-                    ['booking_id', 'product_code', 'correlation_id'],
-                );
+        Http::fake(function (Request $request) use (&$response) {
+            return Http::response($response);
         });
+
+        $gateway = new EpayV2Gateway;
+        $cases = [
+            [['product_code' => 'OTHER'], 'Unexpected eSewa ePay status response.'],
+            [['transaction_uuid' => 'other-order'], 'Unexpected eSewa ePay status response.'],
+            [['total_amount' => 101], 'Unexpected eSewa ePay status response.'],
+            [['status' => 'UNKNOWN'], 'Unexpected eSewa ePay status response.'],
+            [['ref_id' => null], 'Completed eSewa ePay status response is missing its reference ID.'],
+        ];
+
+        foreach ($cases as [$overrides, $expectedMessage]) {
+            $response = array_replace([
+                'product_code' => 'EPAYTEST',
+                'transaction_uuid' => 'order-123',
+                'total_amount' => 100,
+                'status' => 'COMPLETE',
+                'ref_id' => '0001TS9',
+            ], $overrides);
+
+            try {
+                $gateway->checkStatus('sandbox', 'EPAYTEST', 'order-123', '100.00');
+                $this->fail('The mismatched ePay status response should be rejected.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame($expectedMessage, $exception->getMessage());
+            }
+        }
     }
+
+    #[Test]
+    public function epay_connection_probe_uses_a_non_payment_status_lookup(): void
+    {
+        Http::fake([
+            'https://rc.esewa.com.np/api/epay/transaction/status/*' => Http::response([
+                'status' => 'NOT_FOUND',
+            ], 400),
+        ]);
+
+        $diagnostics = (new EpayV2Gateway)->probe('sandbox', 'EPAYTEST');
+
+        $this->assertSame('http', $diagnostics['stage']);
+        $this->assertSame(400, $diagnostics['http_status']);
+        Http::assertSent(fn (Request $request) => $request->method() === 'GET'
+            && str_starts_with($request->url(), 'https://rc.esewa.com.np/api/epay/transaction/status/')
+            && $request['product_code'] === 'EPAYTEST'
+            && $request['total_amount'] === '1.00'
+            && $request['transaction_uuid'] === 'CONNECTIVITY-PROBE');
+    }
+
+    #[Test]
+    public function epay_connection_failures_are_classified_by_network_stage(): void
+    {
+        $gateway = new EpayV2Gateway;
+
+        $this->assertSame('DNS', $gateway->connectionFailureStage(
+            new ConnectionException('cURL error 6: Could not resolve host'),
+        ));
+        $this->assertSame('TCP', $gateway->connectionFailureStage(
+            new ConnectionException('cURL error 28: Connection timed out after 5000 milliseconds'),
+        ));
+        $this->assertSame('TLS', $gateway->connectionFailureStage(
+            new ConnectionException('cURL error 60: SSL certificate problem'),
+        ));
+        $this->assertSame('HTTP', $gateway->connectionFailureStage(
+            new ConnectionException('cURL error 28: Operation timed out after 15000 milliseconds'),
+        ));
+    }
+
 }

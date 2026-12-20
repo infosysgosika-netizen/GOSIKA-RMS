@@ -38,7 +38,7 @@ export function toPrintableInvoiceDetail(
     notes: inv.notes ?? null,
     terms: inv.terms ?? null,
     issuer: {
-      name: res.issuer?.name || 'GOSIKA RMS',
+      name: res.issuer?.name || 'GOSIKA',
       legal_name: res.issuer?.legal_name ?? null,
       email: res.issuer?.email ?? null,
       phone: res.issuer?.phone ?? null,

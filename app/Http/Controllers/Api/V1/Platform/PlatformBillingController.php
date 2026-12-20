@@ -12,6 +12,7 @@ use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Services\Billing\BillingStatuses;
 use App\Support\ApiResponse;
+use App\Support\TenantCategoryFilter;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -46,12 +47,14 @@ class PlatformBillingController extends Controller
         $activeSubscriptions = Subscription::query()
             ->when($filters['plan_id'], fn (Builder $q, int $id) => $q->where('subscription_plan_id', $id))
             ->when($filters['tenant_id'], fn (Builder $q, int $id) => $q->where('tenant_id', $id))
+            ->when($filters['business_type'], fn (Builder $q, string $bt) => TenantCategoryFilter::apply($q, $bt))
             ->whereIn('status', [BillingStatuses::SUBSCRIPTION_ACTIVE, BillingStatuses::SUBSCRIPTION_TRIALING])
             ->count();
 
         $pastDueCount = Subscription::query()
             ->when($filters['plan_id'], fn (Builder $q, int $id) => $q->where('subscription_plan_id', $id))
             ->when($filters['tenant_id'], fn (Builder $q, int $id) => $q->where('tenant_id', $id))
+            ->when($filters['business_type'], fn (Builder $q, string $bt) => TenantCategoryFilter::apply($q, $bt))
             ->whereIn('status', [BillingStatuses::SUBSCRIPTION_PAST_DUE, BillingStatuses::SUBSCRIPTION_GRACE_PERIOD])
             ->count();
 
@@ -93,6 +96,7 @@ class PlatformBillingController extends Controller
             ->when($filters['to'], fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to))
             ->when($filters['plan_id'], fn (Builder $q, int $id) => $q->where('subscription_plan_id', $id))
             ->when($filters['tenant_id'], fn (Builder $q, int $id) => $q->where('tenant_id', $id))
+            ->when($filters['business_type'], fn (Builder $q, string $bt) => TenantCategoryFilter::apply($q, $bt))
             ->get(['id', 'created_at']);
 
         $subsByMonth = [];
@@ -210,6 +214,7 @@ class PlatformBillingController extends Controller
             'method' => $request->string('method')->trim()->value() ?: null,
             'invoice_status' => $request->string('invoice_status')->trim()->value() ?: null,
             'payment_status' => $request->string('payment_status')->trim()->value() ?: null,
+            'business_type' => $request->string('business_type')->trim()->value() ?: null,
         ];
     }
 
@@ -219,6 +224,7 @@ class PlatformBillingController extends Controller
             ->when($filters['from'], fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
             ->when($filters['to'], fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to))
             ->when($filters['tenant_id'], fn (Builder $q, int $id) => $q->where('tenant_id', $id))
+            ->when($filters['business_type'], fn (Builder $q, string $bt) => TenantCategoryFilter::apply($q, $bt))
             ->when($filters['method'], fn (Builder $q, string $m) => $q->where('method', $m))
             ->when($filters['payment_status'], fn (Builder $q, string $s) => $q->where('status', $s))
             ->when($filters['plan_id'], function (Builder $q, int $planId): void {
@@ -235,6 +241,7 @@ class PlatformBillingController extends Controller
             ->when($filters['from'], fn (Builder $q, string $from) => $q->whereDate('issued_at', '>=', $from))
             ->when($filters['to'], fn (Builder $q, string $to) => $q->whereDate('issued_at', '<=', $to))
             ->when($filters['tenant_id'], fn (Builder $q, int $id) => $q->where('tenant_id', $id))
+            ->when($filters['business_type'], fn (Builder $q, string $bt) => TenantCategoryFilter::apply($q, $bt))
             ->when($filters['plan_id'], fn (Builder $q, int $id) => $q->where('subscription_plan_id', $id))
             ->when($filters['invoice_status'], fn (Builder $q, string $s) => $q->where('status', $s));
     }

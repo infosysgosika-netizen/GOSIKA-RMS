@@ -72,7 +72,7 @@ export function ChangePlanDialog({
             <RefreshCw className="h-4 w-4 text-forest" /> Change plan
           </DialogTitle>
           <DialogDescription>
-            {subscription?.tenant?.name ?? 'This restaurant'} will move to the selected plan at the next
+            {subscription?.tenant?.name ?? 'This business'} will move to the selected plan at the next
             billing boundary.
           </DialogDescription>
         </DialogHeader>
@@ -162,7 +162,7 @@ export function CancelSubscriptionDialog({
           </div>
           <DialogTitle>Cancel subscription</DialogTitle>
           <DialogDescription>
-            {subscription?.tenant?.name ?? 'This restaurant'} will lose access when the current period ends.
+            {subscription?.tenant?.name ?? 'This business'} will lose access when the current period ends.
             This action is audited.
           </DialogDescription>
         </DialogHeader>
@@ -373,7 +373,7 @@ export function SuspendSubscriptionDialog({
           </div>
           <DialogTitle>Suspend subscription</DialogTitle>
           <DialogDescription>
-            {subscription?.tenant?.name ?? 'This restaurant'} will be marked suspended until reactivated.
+            {subscription?.tenant?.name ?? 'This business'} will be marked suspended until reactivated.
           </DialogDescription>
         </DialogHeader>
 

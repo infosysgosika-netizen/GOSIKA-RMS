@@ -13,11 +13,15 @@ import { BestSellersList } from '../components/BestSellersList'
 import { RecentOrdersTable } from '../components/RecentOrdersTable'
 import { RecentActivityFeed } from '../components/RecentActivityFeed'
 import { QuickActions } from '../components/QuickActions'
+import { IndustryWorkspacePanel } from '../components/IndustryWorkspacePanel'
+import { getIndustryWorkspace } from '@/config/industry-workspaces'
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
   const activeBranchId = useAuthStore((s) => s.activeBranchId)
   const branches = user?.branches ?? []
+  const businessType = (user?.tenant as { business_type?: string } | null | undefined)?.business_type
+  const ws = useMemo(() => getIndustryWorkspace(businessType), [businessType])
 
   const [filters, setFilters] = useState<DashboardFilters>(() => ({
     ...dateRangeFor('today'),
@@ -39,8 +43,8 @@ export default function DashboardPage() {
   return (
     <div className="page-container space-y-6">
       <PageHeader
-        title="Dashboard"
-        description="Track sales, operations, and activity across your restaurant."
+        title={ws.dashboardTitle}
+        description={ws.dashboardSubtitle}
         actions={
           <Button variant="secondary" size="sm" onClick={() => query.refetch()} loading={query.isFetching}>
             <RefreshCcw className="h-4 w-4" /> Refresh
@@ -52,6 +56,8 @@ export default function DashboardPage() {
         </p>
       </PageHeader>
 
+      <IndustryWorkspacePanel businessType={businessType} />
+
       <DashboardFiltersBar value={filters} branches={branches} onChange={setFilters} />
 
       {query.isError ? (
@@ -62,7 +68,7 @@ export default function DashboardPage() {
         />
       ) : (
         <>
-          <DashboardKpis summary={query.data?.summary} loading={query.isLoading} currency={currency} />
+          <DashboardKpis summary={query.data?.summary} loading={query.isLoading} currency={currency} businessType={businessType} />
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <SalesOverviewChart data={query.data?.sales_overview} currency={currency} />
@@ -74,7 +80,7 @@ export default function DashboardPage() {
             <RecentActivityFeed items={query.data?.recent_activities} />
           </div>
 
-          <QuickActions />
+          <QuickActions businessType={businessType} />
         </>
       )}
     </div>

@@ -50,7 +50,7 @@ const DEFAULT_SETTINGS: PlatformSettings = {
     email_reminder_days: [7, 3, 1],
   },
   email: {
-    from_name: 'GOSIKA RMS',
+    from_name: 'GOSIKA',
     from_email: '',
     reply_to: '',
     smtp_host: '',
@@ -64,7 +64,7 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   },
   email_templates: {
     owner_setup: {
-      label: 'Restaurant owner account setup',
+      label: 'Business owner account setup',
       subject: 'Set up your {{restaurant_name}} account',
       heading: 'Welcome to {{restaurant_name}}',
       body: 'Hello {{owner_name}},\n\nYour restaurant workspace is ready. Set a password and verify your email to activate your owner account.\n\nThis secure link expires in 60 minutes.',
@@ -72,9 +72,9 @@ const DEFAULT_SETTINGS: PlatformSettings = {
     },
     password_reset: {
       label: 'Password reset',
-      subject: 'Reset your GOSIKA RMS password',
+      subject: 'Reset your GOSIKA password',
       heading: 'Reset your password',
-      body: 'Hello {{user_name}},\n\nWe received a request to reset your GOSIKA RMS password.\n\nIf you did not request this, you can ignore this email. This link expires in 60 minutes.',
+      body: 'Hello {{user_name}},\n\nWe received a request to reset your GOSIKA password.\n\nIf you did not request this, you can ignore this email. This link expires in 60 minutes.',
       action_label: 'Reset password',
     },
     subscription_expiring: {
@@ -228,7 +228,7 @@ export default function PlatformSettingsPage() {
       <PageHeader
         eyebrow="Super Admin"
         title="Platform settings"
-        description="Configure GOSIKA RMS company identity, subscription defaults, billing rules, and system notifications."
+        description="Configure GOSIKA company identity, subscription defaults, billing rules, and system notifications."
         actions={
           <Button onClick={() => saveMutation.mutate(form)} loading={saveMutation.isPending}>
             <Save className="h-4 w-4" /> Save all changes
@@ -349,7 +349,7 @@ export default function PlatformSettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Subscription defaults</CardTitle>
-              <CardDescription>Global defaults for new restaurant onboarding and renewals.</CardDescription>
+              <CardDescription>Global defaults for new business onboarding and renewals.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -767,7 +767,7 @@ export default function PlatformSettingsPage() {
             <CardContent className="space-y-3">
               {(
                 [
-                  ['new_restaurant', 'New restaurant registrations'],
+                  ['new_restaurant', 'New business registrations'],
                   ['subscription_renewal', 'Upcoming subscription renewals'],
                   ['payment_received', 'Verified subscription payments'],
                   ['payment_failed', 'Failed payment attempts'],

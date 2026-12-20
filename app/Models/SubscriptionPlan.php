@@ -12,7 +12,7 @@ class SubscriptionPlan extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'name', 'slug', 'description', 'monthly_price', 'annual_price',
+        'name', 'slug', 'business_type_code', 'description', 'monthly_price', 'annual_price',
         'promo_monthly_price', 'promo_annual_price', 'promo_label',
         'trial_days', 'allow_trial',
         'max_branches', 'max_staff', 'is_active', 'features_configured', 'is_visible', 'is_archived',

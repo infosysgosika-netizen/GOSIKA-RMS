@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\BusinessType;
 use App\Models\PlanFeature;
 use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
@@ -18,19 +19,31 @@ use Illuminate\Support\Str;
 
 class PlatformPlanController extends Controller
 {
-    public function featureCatalog(): JsonResponse
+    public function featureCatalog(Request $request): JsonResponse
     {
-        return ApiResponse::success(PlanFeatureCatalog::all());
+        $businessType = $request->string('business_type')->trim()->value() ?: null;
+
+        return ApiResponse::success(PlanFeatureCatalog::forBusinessType($businessType));
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $plans = SubscriptionPlan::query()
+        $query = SubscriptionPlan::query()
             ->with('features')
-            ->withCount(['subscriptions as subscribers_count' => fn ($q) => $q->whereIn('status', ['active', 'trialing'])])
-            ->orderBy('sort_order')
+            ->withCount(['subscriptions as subscribers_count' => fn ($q) => $q->whereIn('status', ['active', 'trialing'])]);
+
+        if ($businessType = $request->string('business_type')->trim()->value()) {
+            $query->where(function ($q) use ($businessType): void {
+                $q->where('business_type_code', $businessType)
+                    ->orWhereNull('business_type_code');
+            });
+        }
+
+        $categoryNames = BusinessType::query()->pluck('name', 'code')->all();
+
+        $plans = $query->orderBy('sort_order')
             ->get()
-            ->map(fn (SubscriptionPlan $plan) => $this->present($plan));
+            ->map(fn (SubscriptionPlan $plan) => $this->present($plan, $categoryNames));
 
         return ApiResponse::success($plans);
     }
@@ -39,6 +52,7 @@ class PlatformPlanController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
+            'business_type_code' => ['nullable', 'string', 'max:60', 'exists:business_types,code'],
             'description' => ['nullable', 'string', 'max:255'],
             'monthly_price' => ['required', 'numeric', 'min:0'],
             'annual_price' => ['required', 'numeric', 'min:0'],
@@ -69,6 +83,7 @@ class PlatformPlanController extends Controller
             $plan = SubscriptionPlan::query()->create([
                 'name' => $validated['name'],
                 'slug' => $slug,
+                'business_type_code' => $validated['business_type_code'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'monthly_price' => $validated['monthly_price'],
                 'annual_price' => $validated['annual_price'],
@@ -103,6 +118,7 @@ class PlatformPlanController extends Controller
         $plan = SubscriptionPlan::query()->findOrFail($id);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
+            'business_type_code' => ['nullable', 'string', 'max:60', 'exists:business_types,code'],
             'description' => ['nullable', 'string', 'max:255'],
             'monthly_price' => ['required', 'numeric', 'min:0'],
             'annual_price' => ['required', 'numeric', 'min:0'],
@@ -125,6 +141,9 @@ class PlatformPlanController extends Controller
         DB::transaction(function () use ($plan, $validated) {
             $plan->update([
                 'name' => $validated['name'],
+                'business_type_code' => array_key_exists('business_type_code', $validated)
+                    ? ($validated['business_type_code'] ?: null)
+                    : $plan->business_type_code,
                 'description' => $validated['description'] ?? null,
                 'monthly_price' => $validated['monthly_price'],
                 'annual_price' => $validated['annual_price'],
@@ -288,12 +307,17 @@ class PlatformPlanController extends Controller
         ];
     }
 
-    private function present(SubscriptionPlan $plan): array
+    private function present(SubscriptionPlan $plan, ?array $categoryNames = null): array
     {
+        $categoryNames ??= BusinessType::query()->pluck('name', 'code')->all();
+        $code = $plan->business_type_code;
+
         return [
             'id' => $plan->id,
             'name' => $plan->name,
             'slug' => $plan->slug,
+            'business_type_code' => $code,
+            'business_type_name' => $code ? ($categoryNames[$code] ?? $code) : 'All Categories',
             'description' => $plan->description,
             'monthly_price' => (float) $plan->monthly_price,
             'annual_price' => (float) $plan->annual_price,

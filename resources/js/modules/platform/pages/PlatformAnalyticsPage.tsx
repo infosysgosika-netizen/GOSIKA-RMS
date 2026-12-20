@@ -20,6 +20,7 @@ import { normalizeApiError } from '@/lib/api/client'
 import { formatCurrency, formatPercent, todayISO } from '@/lib/utils'
 import { platformApi } from '../api'
 import type { TopRestaurant } from '../types'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { BarTrendChart, DonutChart, LineTrendChart } from '../components/charts'
 import {
   distributionLabel,
@@ -46,10 +47,16 @@ export default function PlatformAnalyticsPage() {
   const [from, setFrom] = useState(daysAgo(30))
   const [to, setTo] = useState(todayISO())
   const [preset, setPreset] = useState('30')
+  const [businessType, setBusinessType] = useState('')
 
   const analytics = useQuery({
-    queryKey: ['platform', 'analytics', from, to],
-    queryFn: () => platformApi.analytics({ from, to }),
+    queryKey: ['platform', 'analytics', from, to, businessType || 'all'],
+    queryFn: () =>
+      platformApi.analytics({
+        from,
+        to,
+        business_type: businessType || undefined,
+      }),
     enabled: Boolean(from && to),
   })
 
@@ -96,12 +103,22 @@ export default function PlatformAnalyticsPage() {
     },
     {
       key: 'name',
-      header: 'Restaurant',
+      header: 'Business',
       cell: (row) => (
         <div>
           <p className="text-[13px] font-semibold text-ink">{row.name}</p>
           {row.slug ? <p className="text-[11px] text-muted">/{row.slug}</p> : null}
         </div>
+      ),
+    },
+    {
+      key: 'business_type_name',
+      header: 'Category',
+      hideBelow: 'md',
+      cell: (row) => (
+        <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
+          {(row as { business_type_name?: string }).business_type_name ?? 'Restaurant & Cafe'}
+        </span>
       ),
     },
     {
@@ -134,7 +151,7 @@ export default function PlatformAnalyticsPage() {
       <PageHeader
         eyebrow="Platform"
         title="Analytics"
-        description="Growth, revenue and plan performance across the GOSIKA RMS network."
+        description="Growth, revenue and plan performance across the GOSIKA platform."
       />
 
       <Card className="p-4">
@@ -162,6 +179,13 @@ export default function PlatformAnalyticsPage() {
                   setTo(event.target.value)
                   setPreset('custom')
                 }}
+              />
+            </FormField>
+            <FormField label="Category" htmlFor="analytics-category" className="w-52">
+              <BusinessCategorySelect
+                value={businessType}
+                onChange={setBusinessType}
+                className="w-full"
               />
             </FormField>
             <Button variant="secondary" onClick={() => analytics.refetch()}>
@@ -217,13 +241,13 @@ export default function PlatformAnalyticsPage() {
               tone="accent"
             />
             <StatCard
-              label="New restaurants"
+              label="New businesses"
               value={summary?.new_restaurants ?? 0}
               hint="joined in range"
               icon={<Store />}
             />
             <StatCard
-              label="Active restaurants"
+              label="Active businesses"
               value={summary?.active_restaurants ?? 0}
               hint="currently live"
               icon={<Building2 />}
@@ -240,8 +264,8 @@ export default function PlatformAnalyticsPage() {
             <Card className="lg:col-span-2">
               <CardHeader>
                 <div>
-                  <CardTitle>Restaurant growth</CardTitle>
-                  <CardDescription>New restaurants joining the platform.</CardDescription>
+                  <CardTitle>Business growth</CardTitle>
+                  <CardDescription>New businesses joining the platform.</CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
@@ -249,10 +273,10 @@ export default function PlatformAnalyticsPage() {
                   <EmptyState
                     icon={<Store />}
                     title="No growth data"
-                    description="Restaurant growth will appear here for the selected date range."
+                    description="Business growth will appear here for the selected date range."
                   />
                 ) : (
-                  <LineTrendChart data={growthData} height={288} valueLabel="Restaurants" />
+                  <LineTrendChart data={growthData} height={288} valueLabel="Businesses" />
                 )}
               </CardContent>
             </Card>
@@ -293,7 +317,7 @@ export default function PlatformAnalyticsPage() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Top restaurants</CardTitle>
+                <CardTitle>Top businesses</CardTitle>
                 <CardDescription>Ranked by revenue in the selected range.</CardDescription>
               </div>
             </CardHeader>
@@ -302,8 +326,8 @@ export default function PlatformAnalyticsPage() {
               data={topRestaurants}
               rowKey={(row) => row.id}
               emptyIcon={<Store />}
-              emptyTitle="No restaurant performance yet"
-              emptyDescription="Performance data appears once restaurants start transacting."
+              emptyTitle="No business performance yet"
+              emptyDescription="Performance data appears once businesses start transacting."
             />
           </Card>
         </>

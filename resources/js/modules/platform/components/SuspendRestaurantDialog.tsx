@@ -37,7 +37,7 @@ export function SuspendRestaurantDialog({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (reason.trim().length < 3) {
-      setError('Provide a short reason for suspending this restaurant.')
+      setError('Provide a short reason for suspending this business.')
       return
     }
     setError(null)
@@ -58,7 +58,7 @@ export function SuspendRestaurantDialog({
           </div>
           <DialogTitle>Suspend {restaurantName}</DialogTitle>
           <DialogDescription>
-            The restaurant loses portal access immediately. This action is recorded in the audit log.
+            The business loses portal access immediately. This action is recorded in the audit log.
           </DialogDescription>
         </DialogHeader>
 
@@ -77,7 +77,7 @@ export function SuspendRestaurantDialog({
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={busy}>
-              Suspend restaurant
+              Suspend business
             </Button>
           </DialogFooter>
         </form>

@@ -6,9 +6,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
     require __DIR__.'/restaurant/workspace.php';
+    require __DIR__.'/restaurant/business.php';
     require __DIR__.'/restaurant/catalog.php';
+    require __DIR__.'/restaurant/catalog_extensions.php';
     require __DIR__.'/restaurant/orders.php';
     require __DIR__.'/restaurant/inventory.php';
+    require __DIR__.'/restaurant/general_inventory.php';
+    require __DIR__.'/restaurant/sales.php';
+    require __DIR__.'/restaurant/ledgers.php';
+    require __DIR__.'/restaurant/fiscal.php';
     require __DIR__.'/restaurant/finance.php';
 
     Route::post('/uploads', [MediaUploadController::class, 'store']);

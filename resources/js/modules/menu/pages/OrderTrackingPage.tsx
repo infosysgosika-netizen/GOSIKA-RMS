@@ -14,7 +14,6 @@ export default function OrderTrackingPage() {
   const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const transactionUuid = searchParams.get('transaction')
-  const transactionFlow = searchParams.get('flow')
   const paymentResult = searchParams.get('payment')
 
   const query = useQuery({
@@ -39,10 +38,9 @@ export default function OrderTrackingPage() {
     mutationFn: async () => {
       const response = await postData<{
         payment: {
-          flow: 'epay' | 'intent'
+          flow: 'epay'
           form_url?: string
           fields?: Record<string, string>
-          deeplink?: string
         }
       }>(`/public/payments/esewa/${encodeURIComponent(transactionUuid ?? '')}/retry`)
       return response.payment
@@ -50,17 +48,8 @@ export default function OrderTrackingPage() {
     onSuccess: (payment) => {
       if (payment.flow === 'epay' && payment.form_url && payment.fields) {
         submitEpayForm(payment.form_url, payment.fields)
-      } else if (payment.flow === 'intent' && payment.deeplink) {
-        window.location.assign(payment.deeplink)
       }
     },
-  })
-  const cancelPayment = useMutation({
-    mutationFn: () =>
-      postData<{ status: string }>(
-        `/public/payments/esewa/${encodeURIComponent(transactionUuid ?? '')}/cancel`,
-      ),
-    onSuccess: () => void paymentQuery.refetch(),
   })
 
   useEffect(() => {
@@ -170,19 +159,6 @@ export default function OrderTrackingPage() {
         ) : transactionUuid ? (
           <div className="rounded-xl border border-[#E8E0D2] bg-white px-4 py-3 text-sm text-[#6B746E]">
             Waiting for eSewa payment verification…
-            {transactionFlow === 'intent' && paymentQuery.data?.status === 'pending' ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="ml-3"
-                loading={cancelPayment.isPending}
-                onClick={() => cancelPayment.mutate()}
-              >
-                Cancel payment
-              </Button>
-            ) : null}
-            {cancelPayment.isError ? <p className="mt-2 text-[#B03A2E]">{normalizeApiError(cancelPayment.error).message}</p> : null}
           </div>
         ) : null}
         <div className="rounded-2xl border border-[#E8E0D2] bg-white p-5 shadow-card">

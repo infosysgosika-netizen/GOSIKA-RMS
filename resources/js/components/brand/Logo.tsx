@@ -37,11 +37,11 @@ export function Logo({
       {variant !== 'mark' ? (
         <span className="flex flex-col leading-none">
           <span className={cn('font-bold tracking-[-0.02em]', textSize, isLight ? 'text-white' : 'text-forest')}>
-            GOSIKA<span className={cn('ml-1 align-middle text-[9px] font-bold tracking-[0.14em]', isLight ? 'text-lime' : 'text-accent')}>RMS</span>
+            GOSIKA<span className={cn('ml-1 align-middle text-[9px] font-bold tracking-[0.14em]', isLight ? 'text-blue-400' : 'text-blue-600')}>OS</span>
           </span>
           {showTagline ? (
             <span className={cn('mt-0.5 text-[9px] font-medium uppercase tracking-[0.18em]', isLight ? 'text-white/50' : 'text-muted')}>
-              Restaurant OS
+              Business OS
             </span>
           ) : null}
         </span>

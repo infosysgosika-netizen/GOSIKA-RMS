@@ -23,12 +23,12 @@ import { platformApi } from '../api'
 import type { PlatformRestaurant, UpdateRestaurantPayload } from '../types'
 
 const schema = z.object({
-  name: z.string().min(2, 'Restaurant name is required'),
+  name: z.string().min(2, 'Business name is required'),
   owner_name: z.string().min(2, 'Owner name is required'),
   owner_email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
   phone: z.string(),
   city: z.string(),
-  logo_url: z.string().refine(isValidImageReference, 'Upload a valid restaurant logo.'),
+  logo_url: z.string().refine(isValidImageReference, 'Upload a valid business logo.'),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -106,17 +106,17 @@ export function EditRestaurantDialog({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-forest" /> Edit restaurant
+            <Building2 className="h-4 w-4 text-forest" /> Edit business
           </DialogTitle>
           <DialogDescription>
-            Update the restaurant and its primary owner contact details.
+            Update the business and its primary owner contact details.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit((values) => update.mutate(values))} className="space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
-              label="Restaurant name"
+              label="Business name"
               htmlFor="edit-restaurant-name"
               required
               error={errors.name?.message}
@@ -154,7 +154,7 @@ export function EditRestaurantDialog({
               name="logo_url"
               render={({ field }) => (
                 <ImageUploadField
-                  label="Restaurant logo"
+                  label="Business logo"
                   folder="logos"
                   previewName={restaurant?.name ?? ''}
                   value={field.value}

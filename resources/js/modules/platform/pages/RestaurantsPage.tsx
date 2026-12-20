@@ -20,7 +20,9 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
 import { SearchInput } from '@/components/ui/search-input'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { normalizeApiError } from '@/lib/api/client'
+import { normalizeApiError, getData } from '@/lib/api/client'
+import type { BusinessType } from '@/modules/business/api'
+import { Badge } from '@/components/ui/badge'
 import { formatDate, titleCase } from '@/lib/utils'
 import { platformApi } from '../api'
 import type { PlatformRestaurant } from '../types'
@@ -47,6 +49,7 @@ export default function RestaurantsPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search)
   const [planId, setPlanId] = useState('')
+  const [businessType, setBusinessType] = useState('')
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<SortState>({ key: 'created_at', dir: 'desc' })
   const [createOpen, setCreateOpen] = useState(false)
@@ -66,12 +69,18 @@ export default function RestaurantsPage() {
     queryFn: platformApi.listPlans,
   })
 
+  const categories = useQuery({
+    queryKey: ['platform', 'business-categories'],
+    queryFn: () => getData<BusinessType[]>('/platform/business-categories'),
+  })
+
   const params = {
     page,
     per_page: 15,
     search: debouncedSearch || undefined,
     status: status === 'all' ? undefined : status,
     plan_id: planId || undefined,
+    business_type: businessType || undefined,
     sort_by: sort.key,
     sort_dir: sort.dir,
   }
@@ -126,7 +135,7 @@ export default function RestaurantsPage() {
   const columns: Column<PlatformRestaurant>[] = [
     {
       key: 'name',
-      header: 'Restaurant',
+      header: 'Business',
       sortable: true,
       cell: (row) => (
         <div className="flex items-center gap-3">
@@ -136,6 +145,14 @@ export default function RestaurantsPage() {
             <p className="truncate text-[11px] text-muted">/{row.slug}</p>
           </div>
         </div>
+      ),
+    },
+    {
+      key: 'business_type_name',
+      header: 'Category',
+      hideBelow: 'md',
+      cell: (row) => (
+        <Badge variant="info">{row.business_type_name ?? 'Restaurant & Cafe'}</Badge>
       ),
     },
     {
@@ -204,11 +221,11 @@ export default function RestaurantsPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent onClick={(event) => event.stopPropagation()}>
             <DropdownMenuLabel>Manage</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => navigate(`/platform/restaurants/${row.id}`)}>
+            <DropdownMenuItem onSelect={() => navigate(`/platform/businesses/${row.id}`)}>
               <Eye className="h-4 w-4" /> View details
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditTarget(row)}>
-              <Pencil className="h-4 w-4" /> Edit restaurant
+              <Pencil className="h-4 w-4" /> Edit business
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {row.status === 'pending' ? (
@@ -216,7 +233,7 @@ export default function RestaurantsPage() {
                 onSelect={() => approve.mutate(row.id)}
                 disabled={approve.isPending && approve.variables === row.id}
               >
-                <CheckCircle2 className="h-4 w-4" /> Approve restaurant
+                <CheckCircle2 className="h-4 w-4" /> Approve business
               </DropdownMenuItem>
             ) : null}
             {row.status === 'suspended' || row.status === 'cancelled' ? (
@@ -224,12 +241,12 @@ export default function RestaurantsPage() {
                 onSelect={() => activate.mutate(row.id)}
                 disabled={activate.isPending && activate.variables === row.id}
               >
-                <Play className="h-4 w-4" /> Activate restaurant
+                <Play className="h-4 w-4" /> Activate business
               </DropdownMenuItem>
             ) : null}
             {row.status === 'active' ? (
               <DropdownMenuItem variant="danger" onSelect={() => setSuspendTarget(row)}>
-                <Ban className="h-4 w-4" /> Suspend restaurant
+                <Ban className="h-4 w-4" /> Suspend business
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>
@@ -239,17 +256,17 @@ export default function RestaurantsPage() {
   ]
 
   const rows = restaurants.data?.data ?? []
-  const hasFilters = Boolean(debouncedSearch || planId || status !== 'all')
+  const hasFilters = Boolean(debouncedSearch || planId || businessType || status !== 'all')
 
   return (
     <div className="page-container space-y-6">
       <PageHeader
         eyebrow="Platform"
-        title="Restaurants"
-        description="Every restaurant workspace on GOSIKA RMS, with subscription and access controls."
+        title="Businesses"
+        description="Every business workspace across all industries on GOSIKA, with subscription and module controls."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Register restaurant
+            <Plus className="h-4 w-4" /> Register business
           </Button>
         }
       />
@@ -266,8 +283,24 @@ export default function RestaurantsPage() {
               }}
               placeholder="Search name, owner, email…"
               containerClassName="sm:w-64"
-              aria-label="Search restaurants"
+              aria-label="Search businesses"
             />
+            <Select
+              value={businessType}
+              onChange={(event) => {
+                setBusinessType(event.target.value)
+                setPage(1)
+              }}
+              aria-label="Filter by category"
+              className="sm:w-48"
+            >
+              <option value="">All categories</option>
+              {(categories.data ?? []).map((cat) => (
+                <option key={cat.code} value={cat.code}>
+                  {cat.name}
+                </option>
+              ))}
+            </Select>
             <Select
               value={planId}
               onChange={(event) => {
@@ -294,13 +327,13 @@ export default function RestaurantsPage() {
           rowKey={(row) => row.id}
           sort={sort}
           onSortChange={onSortChange}
-          onRowClick={(row) => navigate(`/platform/restaurants/${row.id}`)}
+          onRowClick={(row) => navigate(`/platform/businesses/${row.id}`)}
           emptyIcon={<Store />}
-          emptyTitle={hasFilters ? 'No restaurants match these filters' : 'No restaurants yet'}
+          emptyTitle={hasFilters ? 'No businesses match these filters' : 'No businesses yet'}
           emptyDescription={
             hasFilters
-              ? 'Try a different search or clear the status and plan filters.'
-              : 'Register your first restaurant to start onboarding.'
+              ? 'Try a different search or clear the status, category, and plan filters.'
+              : 'Register your first business to start onboarding.'
           }
           emptyAction={
             hasFilters ? (
@@ -309,6 +342,7 @@ export default function RestaurantsPage() {
                 onClick={() => {
                   setSearch('')
                   setPlanId('')
+                  setBusinessType('')
                   setStatus('all')
                 }}
               >
@@ -316,7 +350,7 @@ export default function RestaurantsPage() {
               </Button>
             ) : (
               <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4" /> Register restaurant
+                <Plus className="h-4 w-4" /> Register business
               </Button>
             )
           }
@@ -336,12 +370,17 @@ export default function RestaurantsPage() {
             meta={restaurants.data?.meta}
             page={page}
             onPageChange={setPage}
-            totalLabel="restaurants"
+            totalLabel="businesses"
           />
         </div>
       </Card>
 
-      <RegisterRestaurantDialog open={createOpen} onOpenChange={setCreateOpen} plans={plans.data ?? []} />
+      <RegisterRestaurantDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        plans={plans.data ?? []}
+        categories={categories.data ?? []}
+      />
 
       <EditRestaurantDialog
         restaurant={editTarget}

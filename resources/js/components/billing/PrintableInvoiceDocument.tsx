@@ -11,7 +11,7 @@ export function PrintableInvoiceDocument({ invoice, className }: PrintableInvoic
   const isPaid =
     invoice.payment_status?.toLowerCase() === 'paid' || invoice.status?.toLowerCase() === 'paid'
   const currency = invoice.currency || 'NPR'
-  const issuerName = invoice.issuer?.name || 'GOSIKA RMS'
+  const issuerName = invoice.issuer?.name || 'GOSIKA'
 
   return (
     <>

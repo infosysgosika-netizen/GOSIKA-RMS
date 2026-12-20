@@ -12,22 +12,24 @@ import { normalizeApiError } from '@/lib/api/client'
 import type { SubscriptionPlan } from '@/types'
 import { platformApi } from '../api'
 import type { PlanPayload } from '../types'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { PlanCard } from '../components/PlanCard'
 import { PlanFormDialog } from '../components/PlanFormDialog'
 
 export default function PlansPage() {
   const queryClient = useQueryClient()
   const [formOpen, setFormOpen] = useState(false)
+  const [businessType, setBusinessType] = useState('')
   const [editing, setEditing] = useState<SubscriptionPlan | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SubscriptionPlan | null>(null)
 
   const plans = useQuery({
-    queryKey: ['platform', 'plans'],
-    queryFn: platformApi.listPlans,
+    queryKey: ['platform', 'plans', businessType || 'all'],
+    queryFn: () => platformApi.listPlans(businessType ? { business_type: businessType } : undefined),
   })
   const featureCatalog = useQuery({
-    queryKey: ['platform', 'plan-features'],
-    queryFn: platformApi.listPlanFeatures,
+    queryKey: ['platform', 'plan-features', 'all'],
+    queryFn: () => platformApi.listPlanFeatures(),
   })
 
   const invalidate = () => {
@@ -88,15 +90,22 @@ export default function PlansPage() {
           subscriberTotal === 1 ? '' : 's'
         } across the platform.`}
         actions={
-          <Button
-            disabled={featureCatalog.isLoading || featureCatalog.isError}
-            onClick={() => {
-              setEditing(null)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="h-4 w-4" /> Create plan
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <BusinessCategorySelect
+              value={businessType}
+              onChange={setBusinessType}
+              className="sm:w-52"
+            />
+            <Button
+              disabled={featureCatalog.isLoading || featureCatalog.isError}
+              onClick={() => {
+                setEditing(null)
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="h-4 w-4" /> Create plan
+            </Button>
+          </div>
         }
       />
 
@@ -122,7 +131,7 @@ export default function PlansPage() {
           <EmptyState
             icon={<Layers3 />}
             title="No plans yet"
-            description="Create your first plan so restaurants can subscribe."
+            description="Create your first plan so businesses can subscribe."
             action={
               <Button
                 disabled={featureCatalog.isError || featureCatalog.isLoading}

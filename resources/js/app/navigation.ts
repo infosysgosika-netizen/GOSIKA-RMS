@@ -31,13 +31,17 @@ import {
   ReceiptText,
 } from 'lucide-react'
 import { PERMISSIONS, PLATFORM_PERMISSIONS } from '@/lib/permissions'
+import { getIndustryWorkspace } from '@/config/industry-workspaces'
 
 export interface NavItem {
   label: string
   to: string
   icon: LucideIcon
   permission?: string
+  module?: string
+  excludeModule?: string
   badge?: 'orders' | 'kitchen' | 'inventory'
+  isPos?: boolean
   end?: boolean
 }
 
@@ -46,61 +50,74 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const restaurantNav: NavGroup[] = [
-  {
-    label: 'Overview',
-    items: [{ label: 'Dashboard', to: '/app', icon: LayoutDashboard, permission: PERMISSIONS.DASHBOARD_VIEW, end: true }],
-  },
-  {
-    label: 'Operations',
-    items: [
-      { label: 'Point of Sale', to: '/pos', icon: ShoppingCart, permission: PERMISSIONS.ORDER_CREATE },
-      { label: 'Orders', to: '/app/orders', icon: ClipboardList, permission: PERMISSIONS.ORDER_VIEW, badge: 'orders' },
-      { label: 'Kitchen Display', to: '/kitchen', icon: ChefHat, permission: PERMISSIONS.KITCHEN_VIEW, badge: 'kitchen' },
-      { label: 'Tables & Floor', to: '/app/tables', icon: LayoutGrid, permission: PERMISSIONS.TABLE_VIEW },
-    ],
-  },
-  {
-    label: 'Catalog',
-    items: [
-      { label: 'Products', to: '/app/products', icon: UtensilsCrossed, permission: PERMISSIONS.PRODUCT_VIEW },
-      { label: 'Categories', to: '/app/categories', icon: Tags, permission: PERMISSIONS.CATEGORY_VIEW },
-    ],
-  },
-  {
-    label: 'Inventory',
-    items: [
-      { label: 'Stock Levels', to: '/app/inventory', icon: Boxes, permission: PERMISSIONS.INVENTORY_VIEW, badge: 'inventory' },
-      { label: 'Recipes', to: '/app/inventory/recipes', icon: FlaskConical, permission: PERMISSIONS.INVENTORY_VIEW },
-      { label: 'Suppliers', to: '/app/inventory/suppliers', icon: Truck, permission: PERMISSIONS.SUPPLIER_VIEW },
-      { label: 'Purchase Orders', to: '/app/inventory/purchase-orders', icon: PackageCheck, permission: PERMISSIONS.PURCHASE_ORDER_VIEW },
-      { label: 'Wastage', to: '/app/inventory/wastage', icon: Trash2, permission: PERMISSIONS.INVENTORY_VIEW },
-      { label: 'Stock Movements', to: '/app/inventory/movements', icon: ArrowLeftRight, permission: PERMISSIONS.INVENTORY_VIEW },
-    ],
-  },
-  {
-    label: 'Customers',
-    items: [{ label: 'Customers', to: '/app/customers', icon: Users, permission: PERMISSIONS.CUSTOMER_VIEW }],
-  },
-  {
-    label: 'Finance',
-    items: [
-      { label: 'Payments', to: '/app/payments', icon: Wallet, permission: PERMISSIONS.PAYMENT_VIEW },
-      { label: 'Shifts', to: '/app/payments/shifts', icon: Clock, permission: PERMISSIONS.SHIFT_VIEW },
-      { label: 'Reports', to: '/app/reports', icon: BarChart3, permission: PERMISSIONS.REPORT_VIEW },
-    ],
-  },
-  {
-    label: 'Workspace',
-    items: [
-      { label: 'Branches', to: '/app/branches', icon: Building2, permission: PERMISSIONS.BRANCH_VIEW },
-      { label: 'Staff', to: '/app/staff', icon: UserCog, permission: PERMISSIONS.STAFF_VIEW },
-      { label: 'Roles & Permissions', to: '/app/staff/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLES_VIEW },
-      { label: 'Settings', to: '/app/settings', icon: Settings, permission: PERMISSIONS.SETTINGS_VIEW },
-      { label: 'Subscription', to: '/app/billing', icon: CreditCard, permission: PERMISSIONS.SUBSCRIPTION_VIEW },
-    ],
-  },
-]
+export function getBusinessNav(businessType?: string | null): NavGroup[] {
+  const ws = getIndustryWorkspace(businessType)
+  const isRestaurant = ws.code === 'restaurant'
+
+  return [
+    {
+      label: 'Overview',
+      items: [{ label: 'Dashboard', to: '/app', icon: LayoutDashboard, permission: PERMISSIONS.DASHBOARD_VIEW, end: true }],
+    },
+    {
+      label: 'Operations',
+      items: [
+        { label: ws.posLabel, to: '/pos', icon: ShoppingCart, permission: PERMISSIONS.ORDER_CREATE, module: 'restaurant', isPos: true },
+        { label: ws.posLabel, to: '/pos/retail', icon: Store, permission: PERMISSIONS.ORDER_CREATE, excludeModule: 'restaurant', isPos: true },
+        { label: ws.salesLabel, to: '/app/sales', icon: ReceiptText, permission: PERMISSIONS.ORDER_VIEW },
+        { label: 'Orders', to: '/app/orders', icon: ClipboardList, permission: PERMISSIONS.ORDER_VIEW, module: 'restaurant', badge: 'orders' },
+        { label: 'Kitchen Display', to: '/kitchen', icon: ChefHat, permission: PERMISSIONS.KITCHEN_VIEW, module: 'restaurant', badge: 'kitchen' },
+        { label: 'Tables & Floor', to: '/app/tables', icon: LayoutGrid, permission: PERMISSIONS.TABLE_VIEW, module: 'restaurant' },
+      ],
+    },
+    {
+      label: 'Catalog',
+      items: [
+        { label: ws.productsLabel, to: '/app/products', icon: UtensilsCrossed, permission: PERMISSIONS.PRODUCT_VIEW },
+        { label: ws.categoriesLabel, to: '/app/categories', icon: Tags, permission: PERMISSIONS.CATEGORY_VIEW },
+        { label: 'Barcode & QR Labels', to: '/app/products/barcodes', icon: ReceiptText, permission: PERMISSIONS.PRODUCT_VIEW },
+      ],
+    },
+    {
+      label: ws.inventoryGroupLabel,
+      items: [
+        { label: ws.stockLevelsLabel, to: '/app/inventory', icon: Boxes, permission: PERMISSIONS.INVENTORY_VIEW, module: isRestaurant ? undefined : 'inventory', badge: 'inventory' },
+        { label: 'Recipes', to: '/app/inventory/recipes', icon: FlaskConical, permission: PERMISSIONS.INVENTORY_VIEW, module: 'restaurant' },
+        { label: 'Suppliers', to: '/app/inventory/suppliers', icon: Truck, permission: PERMISSIONS.SUPPLIER_VIEW, module: isRestaurant ? undefined : 'purchasing' },
+        { label: 'Purchase Orders', to: '/app/inventory/purchase-orders', icon: PackageCheck, permission: PERMISSIONS.PURCHASE_ORDER_VIEW, module: isRestaurant ? undefined : 'purchasing' },
+        { label: 'Wastage', to: '/app/inventory/wastage', icon: Trash2, permission: PERMISSIONS.INVENTORY_VIEW, module: 'restaurant' },
+        { label: 'Stock Movements', to: '/app/inventory/movements', icon: ArrowLeftRight, permission: PERMISSIONS.INVENTORY_VIEW, module: isRestaurant ? undefined : 'inventory' },
+      ],
+    },
+    {
+      label: ws.customersLabel,
+      items: [{ label: ws.customersLabel, to: '/app/customers', icon: Users, permission: PERMISSIONS.CUSTOMER_VIEW }],
+    },
+    {
+      label: 'Finance',
+      items: [
+        { label: 'Payments', to: '/app/payments', icon: Wallet, permission: PERMISSIONS.PAYMENT_VIEW },
+        { label: 'Shifts', to: '/app/payments/shifts', icon: Clock, permission: PERMISSIONS.SHIFT_VIEW },
+        { label: 'Reports', to: '/app/reports', icon: BarChart3, permission: PERMISSIONS.REPORT_VIEW },
+        { label: 'Tax & Fiscal', to: '/app/fiscal', icon: ReceiptText, permission: PERMISSIONS.SETTINGS_VIEW },
+      ],
+    },
+    {
+      label: 'Workspace',
+      items: [
+        { label: 'Branches', to: '/app/branches', icon: Building2, permission: PERMISSIONS.BRANCH_VIEW },
+        { label: 'Plan Modules', to: '/app/modules', icon: Layers3, permission: PERMISSIONS.SETTINGS_VIEW },
+        { label: 'Business Setup', to: '/app/onboarding', icon: Store, permission: PERMISSIONS.SETTINGS_MANAGE },
+        { label: 'Staff', to: '/app/staff', icon: UserCog, permission: PERMISSIONS.STAFF_VIEW },
+        { label: 'Roles & Permissions', to: '/app/staff/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLES_VIEW },
+        { label: 'Settings', to: '/app/settings', icon: Settings, permission: PERMISSIONS.SETTINGS_VIEW },
+        { label: 'Subscription', to: '/app/billing', icon: CreditCard, permission: PERMISSIONS.SUBSCRIPTION_VIEW },
+      ],
+    },
+  ]
+}
+
+export const restaurantNav: NavGroup[] = getBusinessNav('restaurant')
 
 export const platformNav: NavGroup[] = [
   {
@@ -108,7 +125,7 @@ export const platformNav: NavGroup[] = [
     items: [
       { label: 'Dashboard', to: '/platform', icon: LayoutDashboard, permission: PLATFORM_PERMISSIONS.DASHBOARD_VIEW, end: true },
       { label: 'Billing Overview', to: '/platform/billing', icon: Wallet, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
-      { label: 'Restaurants', to: '/platform/restaurants', icon: Store, permission: PLATFORM_PERMISSIONS.RESTAURANTS_VIEW },
+      { label: 'Businesses', to: '/platform/businesses', icon: Store, permission: PLATFORM_PERMISSIONS.RESTAURANTS_VIEW },
       { label: 'Subscriptions', to: '/platform/subscriptions', icon: CreditCard, permission: PLATFORM_PERMISSIONS.SUBSCRIPTIONS_VIEW },
       { label: 'Invoices', to: '/platform/invoices', icon: ReceiptText, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
       { label: 'Plans', to: '/platform/plans', icon: Layers3, permission: PLATFORM_PERMISSIONS.BILLING_VIEW },
@@ -123,6 +140,9 @@ export const platformNav: NavGroup[] = [
       { label: 'Support Tickets', to: '/platform/support', icon: LifeBuoy, permission: PLATFORM_PERMISSIONS.SUPPORT_VIEW },
       { label: 'Audit Logs', to: '/platform/audit-logs', icon: ScrollText, permission: PLATFORM_PERMISSIONS.AUDIT_VIEW },
       { label: 'Users & Roles', to: '/platform/access', icon: ShieldCheck, permission: PLATFORM_PERMISSIONS.ROLES_VIEW },
+      { label: 'Business Categories', to: '/platform/business-categories', icon: Building2, permission: PLATFORM_PERMISSIONS.DASHBOARD_VIEW },
+      { label: 'Module Registry', to: '/platform/modules', icon: Layers3, permission: PLATFORM_PERMISSIONS.DASHBOARD_VIEW },
+      { label: 'System Health', to: '/platform/system-health', icon: BarChart3, permission: PLATFORM_PERMISSIONS.DASHBOARD_VIEW },
       { label: 'Platform Settings', to: '/platform/settings', icon: Settings, permission: PLATFORM_PERMISSIONS.SETTINGS_VIEW },
     ],
   },

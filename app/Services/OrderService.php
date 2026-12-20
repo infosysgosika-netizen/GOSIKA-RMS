@@ -121,6 +121,9 @@ class OrderService
         }
 
         $order->items()->delete();
+        $settings = $this->settings((int) $order->tenant_id, (int) $order->branch_id);
+        $taxMode = (bool) data_get($settings, 'tax_inclusive', false) ? 'inclusive' : 'exclusive';
+        $taxCalc = app(TaxCalculationService::class);
 
         foreach ($items as $row) {
             $product = Product::query()
@@ -150,9 +153,9 @@ class OrderService
                 : Modifier::query()->withoutGlobalScope('tenant')->where('tenant_id', $order->tenant_id)->whereIn('id', $modifierIds)->get();
 
             $modifierTotal = $modifiers->sum(fn (Modifier $modifier) => (float) $modifier->price);
-            $lineBase = ($unitPrice + $modifierTotal) * $quantity;
             $taxRate = (float) $product->tax_rate;
-            $taxAmount = $lineBase * $taxRate / 100;
+            $calc = $taxCalc->calculateLine($unitPrice + $modifierTotal, $quantity, $taxRate, 0.0, $taxMode);
+            $taxAmount = $calc['tax'];
 
             $item = OrderItem::query()->create([
                 'tenant_id' => $order->tenant_id,
@@ -165,7 +168,7 @@ class OrderService
                 'cost_price' => (float) ($variant?->cost_price ?? $product->cost_price),
                 'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,
-                'total' => $lineBase + $taxAmount,
+                'total' => $calc['total'],
                 'notes' => $row['notes'] ?? null,
                 'station' => $product->station,
             ]);
@@ -196,10 +199,20 @@ class OrderService
             : min($subtotal, max(0, $discountValue));
 
         $settings = $this->settings((int) $order->tenant_id, (int) $order->branch_id);
+        $taxInclusive = (bool) data_get($settings, 'tax_inclusive', false);
         $servicePercent = (float) data_get($settings, 'service_charge_percent', 0);
-        $service = round(($subtotal - $discount) * $servicePercent / 100, 2);
+        $netAmount = max(0, $subtotal - $discount);
+        $service = round($netAmount * $servicePercent / 100, 2);
         $tip = (float) ($options['tip_amount'] ?? $order->tip_amount);
-        $total = round(max(0, $subtotal - $discount + $tax + $service + $tip), 2);
+
+        if ($taxInclusive) {
+            // Recompute extracted tax proportionally when a discount is applied
+            $discountRatio = $subtotal > 0 ? ($netAmount / $subtotal) : 1.0;
+            $tax = round($tax * $discountRatio, 2);
+            $total = round(max(0, $netAmount + $service + $tip), 2);
+        } else {
+            $total = round(max(0, $netAmount + $tax + $service + $tip), 2);
+        }
         $paid = (float) $order->payments()->where('status', 'completed')->sum('amount');
 
         $order->fill([

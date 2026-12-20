@@ -113,7 +113,6 @@ class PublicMenuController extends Controller
             'type' => ['required', 'in:dine_in,takeaway,delivery'],
             'notes' => ['nullable', 'string', 'max:300'],
             'payment_method' => ['nullable', 'string', 'max:32'],
-            'payment_flow' => ['nullable', 'in:epay,intent'],
             'customer' => ['required', 'array'],
             'customer.name' => ['required', 'string', 'min:2', 'max:80'],
             'customer.phone' => ['nullable', 'string', 'max:24'],
@@ -153,11 +152,10 @@ class PublicMenuController extends Controller
                 ->where('owner_type', 'restaurant')
                 ->where('owner_id', $tenant->id)
                 ->first();
-            $flow = $validated['payment_flow'] ?? ($esewaConfiguration?->epay_enabled ? 'epay' : 'intent');
 
             if (! $esewaConfiguration?->enabled
-                || ($flow === 'epay' && (! $esewaConfiguration->epay_enabled || ! $esewaConfiguration->epay_secret_key))
-                || ($flow === 'intent' && (! $esewaConfiguration->intent_enabled || ! $esewaConfiguration->intent_access_key))) {
+                || ! $esewaConfiguration->epay_enabled
+                || ! $esewaConfiguration->epaySecretForEnvironment()) {
                 return ApiResponse::error('This restaurant has not configured eSewa payments.', 422);
             }
         }
@@ -205,7 +203,6 @@ class PublicMenuController extends Controller
         ];
 
         if ($esewaConfiguration) {
-            $flow = $validated['payment_flow'] ?? ($esewaConfiguration->epay_enabled ? 'epay' : 'intent');
             $returnUrl = url('/track/'.$order->tracking_token);
             $transaction = $this->esewaPayments->createTransaction(
                 $esewaConfiguration,
@@ -213,26 +210,16 @@ class PublicMenuController extends Controller
                 $tenant->id,
                 Order::class,
                 $order->id,
-                $flow,
                 (float) $order->total,
                 $tenant->currency,
                 $returnUrl,
             );
 
-            if ($flow === 'epay') {
-                $result['payment'] = $this->esewaPayments->startEpay(
-                    $transaction,
-                    route('esewa.epay.success', ['transaction_uuid' => $transaction->transaction_uuid]),
-                    route('esewa.epay.failure', ['transaction_uuid' => $transaction->transaction_uuid]),
-                ) + ['flow' => $flow, 'transaction_uuid' => $transaction->transaction_uuid];
-            } else {
-                $result['payment'] = $this->esewaPayments->startIntent(
-                    $transaction,
-                    route('esewa.intent.callback', ['transaction_uuid' => $transaction->transaction_uuid]),
-                    $returnUrl.'?payment=pending&transaction='.urlencode($transaction->transaction_uuid).'&flow=intent',
-                    ['remarks' => 'Food order '.$order->number],
-                ) + ['flow' => $flow, 'transaction_uuid' => $transaction->transaction_uuid];
-            }
+            $result['payment'] = $this->esewaPayments->startEpay(
+                $transaction,
+                route('esewa.epay.success', ['transaction_uuid' => $transaction->transaction_uuid]),
+                route('esewa.epay.failure', ['transaction_uuid' => $transaction->transaction_uuid]),
+            ) + ['flow' => 'epay', 'transaction_uuid' => $transaction->transaction_uuid];
         }
 
         return ApiResponse::created($result, $esewaConfiguration ? 'Order created; complete payment to confirm it.' : 'Order placed successfully.');
@@ -320,19 +307,13 @@ class PublicMenuController extends Controller
         $esewa = EsewaGatewayConfiguration::query()
             ->where('owner_key', 'restaurant:'.$tenant->id)
             ->first();
-        if (! $esewa?->enabled || (
-            ! ($esewa->epay_enabled && $esewa->epay_secret_key)
-            && ! ($esewa->intent_enabled && $esewa->intent_access_key)
-        )) {
+        if (! $esewa?->enabled || ! $esewa->epay_enabled || ! $esewa->epaySecretForEnvironment()) {
             $paymentMethods = array_values(array_filter($paymentMethods, fn ($method) => $method !== 'esewa'));
         } elseif (! in_array('esewa', $paymentMethods, true)) {
             $paymentMethods[] = 'esewa';
         }
-        $esewaFlows = $esewa?->enabled
-            ? array_values(array_filter([
-                $esewa->epay_enabled && $esewa->epay_secret_key ? 'epay' : null,
-                $esewa->intent_enabled && $esewa->intent_access_key ? 'intent' : null,
-            ]))
+        $esewaFlows = $esewa?->enabled && $esewa->epay_enabled && $esewa->epaySecretForEnvironment()
+            ? ['epay']
             : [];
 
         return [

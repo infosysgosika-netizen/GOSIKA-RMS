@@ -25,6 +25,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -122,7 +123,7 @@ export default function RestaurantDetailPage() {
     mutationFn: (overrides: Record<string, boolean>) =>
       platformApi.updateRestaurantFeatures(id as string, overrides),
     onSuccess: () => {
-      toast.success('Restaurant feature access updated')
+      toast.success('Business feature access updated')
       queryClient.invalidateQueries({ queryKey: ['platform', 'restaurants', id] })
     },
     onError: (error) => toast.error(normalizeApiError(error).message),
@@ -157,12 +158,12 @@ export default function RestaurantDetailPage() {
   if (detail.isError || !detail.data) {
     return (
       <div className="page-container space-y-4">
-        <Link to="/platform/restaurants" className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to restaurants
+        <Link to="/platform/businesses" className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to businesses
         </Link>
         <Card>
           <ErrorState
-            title="Could not load this restaurant"
+            title="Could not load this business"
             description={normalizeApiError(detail.error).message}
             onRetry={() => detail.refetch()}
           />
@@ -318,6 +319,7 @@ export default function RestaurantDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">{restaurant.name}</h1>
                 <StatusBadge status={restaurant.status} />
+                <Badge variant="info">{(restaurant as { business_type_name?: string }).business_type_name ?? 'Restaurant & Cafe'}</Badge>
               </div>
               <p className="mt-1 text-sm text-muted">
                 /{restaurant.slug}
@@ -388,7 +390,7 @@ export default function RestaurantDetailPage() {
         <StatCard
           label="Revenue this month"
           value={formatCurrency(usage?.revenue_this_month ?? 0, 'NPR', { compact: true, decimals: 0 })}
-          hint="restaurant sales"
+          hint="business sales"
           icon={<Wallet />}
           tone="accent"
         />
@@ -400,8 +402,8 @@ export default function RestaurantDetailPage() {
             <CardTitle>Feature access</CardTitle>
             <CardDescription>
               {featureAccess.plan_name
-                ? `Defaults come from ${featureAccess.plan_name}. Overrides affect pages and role permissions for this restaurant.`
-                : 'No active plan is assigned. Enable only the features this restaurant should access.'}
+                ? `Defaults come from ${featureAccess.plan_name}. Overrides affect pages and role permissions for this business.`
+                : 'No active plan is assigned. Enable only the features this business should access.'}
             </CardDescription>
           </div>
           <Button
@@ -447,7 +449,7 @@ export default function RestaurantDetailPage() {
           <CardHeader>
             <div>
               <CardTitle>Subscription</CardTitle>
-              <CardDescription>Current plan and billing period for this restaurant.</CardDescription>
+              <CardDescription>Current plan and billing period for this business.</CardDescription>
             </div>
             {subscription ? (
               <div className="flex flex-wrap gap-2">
@@ -473,7 +475,7 @@ export default function RestaurantDetailPage() {
               <EmptyState
                 icon={<CreditCard />}
                 title="No subscription"
-                description="This restaurant has no active subscription. Assign a plan from the subscriptions page."
+                description="This business has no active subscription. Assign a plan from the subscriptions page."
                 action={
                   <Link to="/platform/subscriptions" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
                     Manage subscriptions
@@ -592,7 +594,7 @@ export default function RestaurantDetailPage() {
           rowKey={(row) => row.id}
           emptyIcon={<Building2 />}
           emptyTitle="No branches yet"
-          emptyDescription="This restaurant has not created any branches."
+          emptyDescription="This business has not created any branches."
         />
       </Card>
 
@@ -600,7 +602,7 @@ export default function RestaurantDetailPage() {
         <CardHeader>
           <div>
             <CardTitle>Invoices</CardTitle>
-            <CardDescription>Billing history for this restaurant.</CardDescription>
+            <CardDescription>Billing history for this business.</CardDescription>
           </div>
         </CardHeader>
         <DataTable
@@ -609,7 +611,7 @@ export default function RestaurantDetailPage() {
           rowKey={(row) => row.id}
           emptyIcon={<ReceiptText />}
           emptyTitle="No invoices"
-          emptyDescription="Invoices will appear once this restaurant is billed."
+          emptyDescription="Invoices will appear once this business is billed."
         />
       </Card>
 
@@ -644,7 +646,7 @@ export default function RestaurantDetailPage() {
           <DialogHeader>
             <DialogTitle>Impersonation session ready</DialogTitle>
             <DialogDescription>
-              {impersonation?.message ?? 'Use this secure access link to open the restaurant workspace.'}
+              {impersonation?.message ?? 'Use this secure access link to open the business workspace.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -655,7 +657,7 @@ export default function RestaurantDetailPage() {
                 rel="noreferrer"
                 className={buttonVariants({ variant: 'primary', size: 'md', className: 'w-full' })}
               >
-                <LogIn className="h-4 w-4" /> Open restaurant workspace
+                <LogIn className="h-4 w-4" /> Open business workspace
               </a>
             ) : null}
             {impersonation?.token ? (

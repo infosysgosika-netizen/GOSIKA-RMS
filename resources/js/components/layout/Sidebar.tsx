@@ -15,9 +15,14 @@ interface SidebarProps {
 
 export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarProps) {
   const hasPermission = useAuthStore((s) => s.hasPermission)
+  const user = useAuthStore((s) => s.user)
   const sidebarOpen = useUiStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
   const dark = variant === 'dark'
+
+  const enabledModules = (
+    user?.tenant as { enabled_modules?: string[] } | null | undefined
+  )?.enabled_modules ?? ['core', 'catalog', 'inventory', 'purchasing', 'sales', 'finance', 'restaurant']
 
   const content = (
     <div className={cn('flex h-full flex-col', dark ? 'bg-forest-950 text-white' : 'bg-surface')}>
@@ -27,7 +32,7 @@ export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarPr
           dark ? 'border-b border-white/10' : 'border-b border-line',
         )}
       >
-        <Link to={homeTo} onClick={() => setSidebarOpen(false)} aria-label="GOSIKA RMS home">
+        <Link to={homeTo} onClick={() => setSidebarOpen(false)} aria-label="GOSIKA home">
           <Logo variant={dark ? 'light' : 'default'} />
         </Link>
         <button
@@ -45,9 +50,16 @@ export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarPr
 
       <nav className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 py-5">
         {groups.map((group) => {
-          const visibleItems = group.items.filter(
-            (item) => !item.permission || hasPermission(item.permission),
-          )
+          const visibleItems = group.items.filter((item) => {
+            if (item.permission && !hasPermission(item.permission)) return false
+            if (item.module && !user?.is_platform_admin && !enabledModules.includes(item.module)) {
+              return false
+            }
+            if (item.excludeModule && !user?.is_platform_admin && enabledModules.includes(item.excludeModule)) {
+              return false
+            }
+            return true
+          })
           if (visibleItems.length === 0) return null
           return (
             <div key={group.label}>
@@ -96,7 +108,7 @@ export function Sidebar({ groups, variant = 'light', footer, homeTo }: SidebarPr
                             <item.icon className="h-[17px] w-[17px]" strokeWidth={1.8} />
                           </span>
                           <span className="truncate">{item.label}</span>
-                          {item.label === 'Point of Sale' ? (
+                          {item.isPos || item.label === 'Restaurant POS' || item.label === 'Retail POS' ? (
                             <span
                               className={cn(
                                 'ml-auto rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider',

@@ -34,6 +34,7 @@ import { formatCurrency, formatDate, titleCase } from '@/lib/utils'
 import type { Subscription } from '@/types'
 import { platformApi } from '../api'
 import type { ChangePlanPayload } from '../types'
+import { BusinessCategorySelect } from '../components/BusinessCategorySelect'
 import { FilterTabs } from '../components/primitives'
 import { useDebouncedValue } from '../components/hooks'
 import { CancelSubscriptionDialog, ChangePlanDialog } from '../components/SubscriptionDialogs'
@@ -53,6 +54,7 @@ export default function SubscriptionsPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState('all')
   const [planId, setPlanId] = useState('')
+  const [businessType, setBusinessType] = useState('')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search)
   const [page, setPage] = useState(1)
@@ -92,6 +94,7 @@ export default function SubscriptionsPage() {
     search: debouncedSearch || undefined,
     status: status === 'all' ? undefined : status,
     plan_id: planId || undefined,
+    business_type: businessType || undefined,
   }
 
   const subscriptions = useQuery({
@@ -139,7 +142,7 @@ export default function SubscriptionsPage() {
   const columns: Column<Subscription>[] = [
     {
       key: 'tenant',
-      header: 'Restaurant',
+      header: 'Business',
       cell: (row) => (
         <div className="min-w-0">
           <p className="truncate text-[13px] font-semibold text-ink">
@@ -149,6 +152,16 @@ export default function SubscriptionsPage() {
             {row.tenant?.slug ? `/${row.tenant.slug}` : `Subscription #${row.id}`}
           </p>
         </div>
+      ),
+    },
+    {
+      key: 'business_type_name',
+      header: 'Category',
+      hideBelow: 'md',
+      cell: (row) => (
+        <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
+          {(row as { business_type_name?: string }).business_type_name ?? 'Restaurant & Cafe'}
+        </span>
       ),
     },
     {
@@ -248,7 +261,7 @@ export default function SubscriptionsPage() {
       <PageHeader
         eyebrow="Platform"
         title="Subscriptions"
-        description="Manage billing cycles, plan changes and renewals across every restaurant."
+        description="Manage billing cycles, plan changes and renewals across every business."
         actions={
           <Link to="/platform/plans" className={buttonVariants({ variant: 'secondary', size: 'md' })}>
             Manage plans
@@ -286,9 +299,16 @@ export default function SubscriptionsPage() {
                 setSearch(value)
                 setPage(1)
               }}
-              placeholder="Search restaurant…"
+              placeholder="Search business…"
               containerClassName="sm:w-60"
               aria-label="Search subscriptions"
+            />
+            <BusinessCategorySelect
+              value={businessType}
+              onChange={(value) => {
+                setBusinessType(value)
+                setPage(1)
+              }}
             />
             <Select
               value={planId}
@@ -316,7 +336,7 @@ export default function SubscriptionsPage() {
           rowKey={(row) => row.id}
           emptyIcon={<CreditCard />}
           emptyTitle="No subscriptions found"
-          emptyDescription="Subscriptions will appear here when restaurants are registered on a plan."
+          emptyDescription="Subscriptions will appear here when businesses are registered on a plan."
         />
 
         {subscriptions.isError ? (
